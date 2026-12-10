@@ -28,12 +28,14 @@ for ax, q in zip(axs, QOIS):
         ax.plot(x, [np.median(v) for v in e], color=c, marker=MARK[q], ms=4,
                 ls="-" if name == "chain" else ":", mfc=c if name == "chain" else "none")
     ax.set_xscale("log"); ax.set_yscale("log")
-    from matplotlib.ticker import ScalarFormatter, NullFormatter
+    from matplotlib.ticker import FormatStrFormatter, NullFormatter, LogLocator
     for a in (ax.xaxis, ax.yaxis):
-        a.set_major_formatter(ScalarFormatter()); a.set_minor_formatter(NullFormatter())
+        a.set_major_locator(LogLocator(subs=(1.0, 2.0, 5.0), numticks=8))
+        a.set_major_formatter(FormatStrFormatter("%g")); a.set_minor_formatter(NullFormatter())
+    ax.tick_params(axis="x", labelrotation=45)
     ax.set_title(LABEL[q])
-axs[0].set_ylabel("CRPS on unseen L9 runs")
-fig.supxlabel("training compute (core-h)")
+axs[0].set_ylabel(r"CRPS $\times$ 100")
+fig.supxlabel("training compute (core-h)", y=0.02)
 fig.tight_layout()
 OUT.mkdir(exist_ok=True)
 fig.savefig(OUT / "cost_curves.pdf"); fig.savefig(OUT / "cost_curves.png", dpi=200)
