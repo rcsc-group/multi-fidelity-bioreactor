@@ -1,0 +1,3 @@
+# Packages are hard-linked from the uv cache into .venv (saves inodes when the cache is on the same file system).
+# Set the cache folder per machine, not here: UV_CACHE_DIR, or cache-dir in ~/.config/uv/uv.toml.
+link-mode = "hardlink"

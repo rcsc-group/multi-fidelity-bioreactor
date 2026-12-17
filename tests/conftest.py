@@ -32,6 +32,18 @@ CANONICAL_PARAMS = {
 }
 
 
+def solver_source() -> str:
+    """All solver source as one text, for tests that check the code itself.
+
+    The solver is src/BioReactor.c plus one header per concern (src/README.md),
+    so a check must not look only in BioReactor.c. The vendored JSON parser
+    jsmn.h is left out.
+    """
+    src = PROJECT_ROOT / "src"
+    files = [src / "BioReactor.c"] + sorted(p for p in src.glob("*.h") if p.name != "jsmn.h")
+    return "\n".join(p.read_text() for p in files)
+
+
 def pytest_configure(config):
     config.addinivalue_line("markers", "medium: short CFD run, fidelity 3; ~2 min on OSCAR")
     config.addinivalue_line("markers", "hpc: SLURM-required; fidelity 5-7")
@@ -101,13 +113,18 @@ def run_bioreactor(params: dict, tmp_path: pathlib.Path, timeout: int = 300,
     if restart_from is not None:
         shutil.copy(restart_from, run_dir / "restart.dump")
         cmd.append("restart.dump")
+        # the dump's label, as production stages it (scripts/submit_continue.stage_phase); without it the
+        # solver refuses the restart (src/forcing_state.h restart_source)
+        label = pathlib.Path(restart_from).parent / "checkpoint.phase"
+        if label.exists():
+            shutil.copy(label, run_dir / "checkpoint.phase")
     for extra in (extra_files or []):
         if pathlib.Path(extra).exists():
             shutil.copy(extra, run_dir / pathlib.Path(extra).name)
     # Single-threaded unless the caller asks otherwise. The binary is built with
     # -fopenmp, and OpenMP reduction order is not fixed. On a 4-core CI runner two
     # identical L4 runs gave kLa_50 = 0.93 and 0.45, while OMP_NUM_THREADS=1 runs
-    # are bit-identical (scripts/diag_omp_determinism.py, 2026-09-30). Every test
+    # are bit-identical (scripts/analyse/diag_omp_determinism.py, 2026-09-30). Every test
     # that compares two runs was therefore comparing round-off noise in CI and
     # the physics locally, where the node has 1 core.
     run_env = {**os.environ, "OMP_NUM_THREADS": "1", **(env or {})}
@@ -157,3 +174,42 @@ def load_normf(run_dir: pathlib.Path) -> np.ndarray:
     lines = [l for l in path.read_text().splitlines()
              if l.strip() and not l.strip().startswith("i")]
     return np.array([[float(x) for x in l.split()] for l in lines])
+
+
+# Guard (2026-11-06): no test may reach the real SLURM scheduler unless it is
+# marked hpc. A pytest run that collected old sbatch scripts submitted ~90 failing
+# jobs; a burst of failing submissions can get the account flagged by CCV.
+# Tests that mock subprocess.run themselves still work: their patch replaces this one.
+_SLURM = {"sbatch", "srun", "salloc", "scancel"}
+
+
+@pytest.fixture(autouse=True)
+def _block_real_slurm(request, monkeypatch):
+    if request.node.get_closest_marker("hpc"):
+        yield
+        return
+    real_run, real_popen = subprocess.run, subprocess.Popen
+
+    def _argv0(args):
+        a = args[0] if args else kwargs_none
+        a = a.split()[0] if isinstance(a, str) else (a[0] if a else "")
+        return os.path.basename(str(a))
+
+    kwargs_none = ""
+
+    def _check(args):
+        if _argv0(args) in _SLURM:
+            raise RuntimeError(f"test tried to call real SLURM ({_argv0(args)}); mark it @pytest.mark.hpc")
+
+    def run(*args, **kw):
+        _check(args)
+        return real_run(*args, **kw)
+
+    class Popen(real_popen):
+        def __init__(self, *args, **kw):
+            _check(args)
+            super().__init__(*args, **kw)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(subprocess, "Popen", Popen)
+    yield

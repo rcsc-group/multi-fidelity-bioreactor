@@ -28,6 +28,9 @@ the bag at a different angle than the one it stopped at -- the "escape"
 failure documented at BioReactor.c:470 and measured on a theta 2 -> 7 -> 7
 chain. So the writer must RECORD its phase instead of letting the reader
 guess. Both halves are pinned below.
+
+L6 counterpart: bundle guards S5 (kill -> kill_resume) and S12 (tests/bundle/test_restart.py), with shown
+power (mutant no_phase_sidecar). The run tests here stay the CI check.
 """
 from __future__ import annotations
 
@@ -43,9 +46,8 @@ import pytest
 
 PROJECT_ROOT = pathlib.Path(__file__).parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
-from tests.conftest import CANONICAL_PARAMS, run_bioreactor  # noqa: E402
+from tests.conftest import CANONICAL_PARAMS, run_bioreactor, solver_source  # noqa: E402
 
-SRC = PROJECT_ROOT / "src" / "BioReactor.c"
 TEMPLATE = PROJECT_ROOT / "config" / "slurm_mpi_template.sh"
 
 _L, _B = CANONICAL_PARAMS["geometry"]["a"], CANONICAL_PARAMS["geometry"]["b"]
@@ -70,7 +72,7 @@ N_RAMP_CYCLES = 3
 # before", which looks identical to the bug it fixes.
 
 def test_solver_has_a_walltime_deadline_event():
-    src = SRC.read_text()
+    src = solver_source()
     assert ENV_DEADLINE in src, "solver never learns its own walltime"
 
 
@@ -81,7 +83,7 @@ def test_deadline_is_agreed_across_ranks():
     the others, enter dump() alone, and hang the job until the very kill the
     feature exists to pre-empt -- strictly worse than not having it.
     """
-    src = SRC.read_text()
+    src = solver_source()
     assert re.search(r"mpi_all_reduce\s*\(\s*[\w.]+\s*,\s*MPI_DOUBLE\s*,"
                      r"\s*MPI_MAX\s*\)", src), \
         "no MPI_MAX reduction guarding the deadline check"
@@ -89,23 +91,22 @@ def test_deadline_is_agreed_across_ranks():
 
 def test_emergency_dump_records_its_phase():
     """The writer must write its phase down, not leave it to be inferred."""
-    src = SRC.read_text()
+    src = solver_source()
     assert PHASE_SIDECAR in src, "no phase sidecar written"
 
 
-def test_restart_prefers_a_recorded_phase_over_guessing():
-    """The reader must use the sidecar when present.
+def test_restart_reads_the_label_and_never_guesses():
+    """A restart reads the dump's label (checkpoint.phase) and refuses without it.
 
-    The nearest-boundary form stays as the fallback so every checkpoint
-    written before this feature still restores correctly.
+    Until 2026-11-13 a missing sidecar fell back to the nearest period boundary, round(t_ck/T_per_st); that
+    silent guess is gone (internal/docs/plans/2026-11-13-restart-label-plan.md). The refusal itself is run by the
+    bundle guard test_s13_restart_refuses_an_ambiguous_source.
     """
-    src = SRC.read_text()
-    assert "round (t_ck/T_per_st)" in src, \
-        "the legacy inference was removed; old checkpoints would break"
-    i_side = src.index(PHASE_SIDECAR)
-    assert src.count(PHASE_SIDECAR) >= 2, \
-        "sidecar is written but never read back"
-    assert i_side > 0
+    src = solver_source()
+    assert src.count(PHASE_SIDECAR) >= 2, "label is written but never read back"
+    assert f'label_read ("{PHASE_SIDECAR}"' in src, "the restart does not read the label"
+    assert "restart_refuse" in src, "a restart without a label no longer stops"
+    assert "round (t_ck/T_per_st)" not in src, "the silent phase guess is back"
 
 
 def test_slurm_template_tells_the_job_its_deadline():
@@ -120,7 +121,7 @@ def test_reserve_exceeds_the_time_a_dump_takes():
     shorter than the write leaves a truncated dump, which is worse than none
     because it looks resumable.
     """
-    src = SRC.read_text()
+    src = solver_source()
     m = re.search(r"MAXRUNTIME_RESERVE_S\s+(\d+)", src)
     assert m, "no named reserve constant"
     assert int(m.group(1)) >= 300, "reserve too short for a 196 MB write"

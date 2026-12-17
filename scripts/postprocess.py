@@ -45,7 +45,7 @@ Each is estimated two ways:
   same log-linear fit over ONE full rocking period centred on the crossing.
   This is the cycle-averaged rate. The 5-point fit spans ~0.13 of a period
   and is phase-locked to the in-cycle modulation (+-10-36% at L9/L10,
-  scripts/diag_kla_phase_lock.py). The 5-point value is kept for
+  scripts/analyse/diag_kla_phase_lock.py). The 5-point value is kept for
   protocol-matched comparison with Kim et al.
 
 - **Instantaneous** (``kLa_inst_10``, ``kLa_inst_25``, ``kLa_inst_50``):
@@ -407,7 +407,7 @@ def _kla_period_at_threshold(t: np.ndarray, c_star: np.ndarray,
     every output sample with |t - t_cross| <= n_periods*T/2, where t_cross is the
     first sample with C* >= threshold. The 5-sample window spans only ~0.13 of a
     period (t_out = 0.02, T = 0.607), and oxygen transfer is modulated at 2 f_b
-    within each cycle. Measured on the L9/L10 runs (scripts/diag_kla_phase_lock.py,
+    within each cycle. Measured on the L9/L10 runs (scripts/analyse/diag_kla_phase_lock.py,
     2026-10-01): the sliding 5-sample kLa oscillates by 8-40%, the 5-sample /
     one-period ratio spans 0.83-1.36, and two round-off repeats differ by 30%
     (5-sample) vs 6.8% (one period).
@@ -462,7 +462,54 @@ def _kla_inst_at_threshold(t: np.ndarray, c_star: np.ndarray,
 
 # ── mixing time ───────────────────────────────────────────────────────────────
 
-def _compute_mixing_metrics(run_dir: Path, params: dict) -> dict:
+_COL_B0, _COL_B1, _COL_B2 = 12, 13, 14   # tr_oxy.dat bulk-liquid sums (runs from 2026-10-29 on)
+
+
+MIX_THRESHOLDS = (0.25, 0.50, 0.75, 0.95)   # 0.25 added 2026-11-09 (BO objective t_mix,25)
+
+
+def _compute_mixing_bulk(run_dir: Path, params: dict) -> dict | None:
+    """dtmix from the bulk-liquid sums, or None for a run that predates them.
+
+    The old c2_liq_sum = sum c2*f counts c*f^2 (c2 is the TOTAL amount per cell in henry_oxy2), and the old
+    f > 0.5 seed put liquid concentration 1/f > 1 into interface cells; together they made dtmix ~2x slow at
+    chi = 0.2 (diary 2026-10-29, scripts/analyse/mix_bias_check.py). The solver now writes b0 b1 b2 = sum over cells
+    with f >= 0.5 of f, f*cl, f*cl^2 (cl = liquid concentration) every t_out, and the same sums at the release
+    step in mix_release.dat (chain root), so sigma^2_max is taken at the release, not one t_out later.
+    """
+    rel = next((seg / "mix_release.dat" for seg in _segment_chain(run_dir)
+                if (seg / "mix_release.dat").exists()), None)
+    if rel is None:
+        return None
+    try:
+        t, b0, b1, b2 = _joined_cols(run_dir, "tr_oxy.dat", [_COL_B0, _COL_B1, _COL_B2])
+    except (FileNotFoundError, ValueError, IndexError):
+        return None
+    r = np.atleast_2d(np.loadtxt(rel, skiprows=1))[0]
+    t_inject_nd, r0, r1, r2 = float(r[1]), float(r[2]), float(r[3]), float(r[4])
+    nan_result = {f"dtmix_{c:.2f}": math.nan for c in MIX_THRESHOLDS}
+    if r0 <= 0:
+        return {**nan_result, "sigma2_max": math.nan}
+    sigma2_max = r2 / r0 - (r1 / r0) ** 2
+    if not (_SIGMA2_MAX_EXACT * (1 - _SIGMA2_MAX_TOL) <= sigma2_max
+            <= _SIGMA2_MAX_EXACT * (1 + _SIGMA2_MAX_TOL)):
+        return {**nan_result, "sigma2_max": sigma2_max}
+    after = t > t_inject_nd
+    if not after.any():
+        return {**nan_result, "sigma2_max": sigma2_max}
+    t, b0, b1, b2 = t[after], b0[after], b1[after], b2[after]
+    sigma2 = b2 / b0 - (b1 / b0) ** 2
+    chi = np.clip(1.0 - sigma2 / sigma2_max, 0.0, 1.0)
+    T_bio, _ = _t_scales(params)
+    result = {"sigma2_max": sigma2_max}
+    for threshold in MIX_THRESHOLDS:
+        idx = int(np.argmax(chi >= threshold))
+        result[f"dtmix_{threshold:.2f}"] = ((float(t[idx]) - t_inject_nd) * T_bio
+                                            if chi[idx] >= threshold else math.nan)
+    return result
+
+
+def _compute_mixing_metrics(run_dir: Path, params: dict, use_bulk: bool = True) -> dict:
     """Compute dimensional mixing times in seconds at χ = 0.50, 0.75, and 0.95.
 
     The passive tracer (rhodamine-like dye) is injected into the **top half**
@@ -501,12 +548,15 @@ def _compute_mixing_metrics(run_dir: Path, params: dict) -> dict:
     NaN is returned for a threshold when it is never reached within the
     simulation duration.
     """
-    nan_result = {"dtmix_0.50": math.nan, "dtmix_0.75": math.nan,
-                  "dtmix_0.95": math.nan, "sigma2_max": math.nan}
+    nan_result = {**{f"dtmix_{c:.2f}": math.nan for c in MIX_THRESHOLDS}, "sigma2_max": math.nan}
     tr_path = run_dir / "tr_oxy.dat"
     vf_path = run_dir / "vol_frac_interf.dat"
     if not tr_path.exists() or not vf_path.exists():
         return nan_result
+
+    bulk = _compute_mixing_bulk(run_dir, params) if use_bulk else None   # False: the pre-2026-10-29 method
+    if bulk is not None:
+        return bulk
 
     # Joined across the whole segment chain (see _segment_chain). A later
     # segment restores an already-partly-mixed tracer, so its chi never starts
@@ -560,7 +610,7 @@ def _compute_mixing_metrics(run_dir: Path, params: dict) -> dict:
     t_inject_nd = float(t[t0_idx])
 
     result = {"sigma2_max": sigma2_max}
-    for threshold in (0.50, 0.75, 0.95):
+    for threshold in MIX_THRESHOLDS:
         sub = chi[t0_idx:]
         idx = int(np.argmax(sub >= threshold))
         if sub[idx] < threshold:
@@ -877,7 +927,33 @@ def _compute_tau98_kpis(run_dir: Path, params: dict) -> dict:
         "tau_mean_max_strict": _qss_max(tau_mean_strict) if has_strict else math.nan,
         "tau_100_max_signed":  _qss_max(tau_100_signed) if has_signed else math.nan,
         "ediss_mean_qss": _qss_median(ediss_mean_col, ediss_scale) if has_ediss else math.nan,
+        **_edr95_kpis(run_dir, t_ramp, t_inject, ediss_scale),
     }
+
+
+def _edr95_kpis(run_dir: Path, t_ramp: float, t_inject: float | None, ediss_scale: float) -> dict:
+    """edr_95 (2026-11-04): 95th percentile of the local EDR, from edr_pct.dat (BioReactor.c normcal).
+
+    Columns: i t edr_95 edr_max (W/m^3 after scaling). edr_95 = median over the QSS window of the per-step
+    95th percentile; edr_max = max over the QSS window of the per-step spatial maximum. Same window as tau_95.
+    NaN if the file is absent (runs written before the 2026-11-04 binary).
+    """
+    out = {"edr_95": math.nan, "edr_max_qss": math.nan}
+    edr_path = run_dir / "edr_pct.dat"
+    if not edr_path.exists():
+        return out
+    ea = _load_dat(edr_path)
+    if ea is None or ea.ndim != 2 or ea.shape[0] < 3 or ea.shape[1] < 4:
+        return out
+    te = ea[:, 1]
+    em = te > t_ramp
+    if t_inject is not None:
+        em &= te < t_inject
+    if em.sum() < 3:
+        return out
+    out["edr_95"] = float(np.median(ea[em, 2]) * ediss_scale)
+    out["edr_max_qss"] = float(ea[em, 3].max() * ediss_scale)
+    return out
 
 
 # ── main entry point ──────────────────────────────────────────────────────────
@@ -945,6 +1021,7 @@ def main(run_dir: str, params: dict | None = None) -> dict:
         "tau_100_max_strict": math.nan, "tau_mean_max_strict": math.nan,
         "tau_100_max_signed": math.nan,
         "ediss_mean_qss": math.nan,
+        "edr_95": math.nan, "edr_max_qss": math.nan,
     }
 
     try:

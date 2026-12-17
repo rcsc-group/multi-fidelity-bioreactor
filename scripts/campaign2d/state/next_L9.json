@@ -1,0 +1,52 @@
+{
+ "level": "L9",
+ "cost_per_point": 97.7,
+ "cost_basis": "measured warm median, corehc_all, n=54",
+ "expected_core_h": 390.8,
+ "source": "warm from the completed L8 run at the same (rpm, theta)",
+ "points": [
+  [
+   34.809,
+   4.261102550384123
+  ],
+  [
+   36.352,
+   5.244180790424025
+  ],
+  [
+   33.703,
+   5.353618012276108
+  ],
+  [
+   32.19,
+   4.512153752687951
+  ]
+ ],
+ "sources": [
+  "c2d_l8_rpm34.81_th4.26",
+  "c2d_l8_rpm36.35_th5.24",
+  "c2d_l8_rpm33.70_th5.35",
+  "c2d_l8_rpm32.19_th4.51"
+ ],
+ "checkpoint_t": [
+  140.14,
+  139.82,
+  140.24,
+  139.96
+ ],
+ "scores": [
+  0.011151552235531765,
+  0.010844860487203466,
+  0.010286190526666478,
+  0.009642386308581663
+ ],
+ "qois": [
+  "tau_95",
+  "edr_95",
+  "kLa_1T_10"
+ ],
+ "fit_gates": {
+  "n_gate_entries": 1541,
+  "n_failed": 253
+ }
+}

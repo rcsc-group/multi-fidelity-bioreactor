@@ -49,6 +49,7 @@ typedef struct {
   // every threshold out of the solver. Both 0 (default) disables the writer.
   double tracer_D_scale;
   double oxy_D_scale;
+  double sigma_scale;     // surface tension multiplier (1 = water-air, 0.0728 N/m)
   double snap_start_cycle;
   double snap_end_cycle;
   // Checkpoint restart fields (set by chain.py for restart segments; 0 for fresh runs)
@@ -73,6 +74,7 @@ typedef struct {
   double amplitude_h_prev[N_MAX];
   double phi_horizontal_prev[N_MAX];
   double omega_h_prev;
+  int    has_prev_keys;   // 1 if params.json sets any *_prev key (only allowed with an old label; forcing_state.h)
   // Flux record/replay (compile-time -DRECORD_FLUX / -DREPLAY_FLUX; see BioReactor.c). Ignored by the
   // default build. t_rec0 < 0 means "unset": the record starts at the release time t_mix.
   double t_rec0;                     // absolute non-dim time at which recording starts
@@ -82,6 +84,7 @@ typedef struct {
   int    replay_project_flux;        // REPLAY: project the prolonged flux on the fine grid (project())
   double replay_project_tol;         // tolerance of that projection (divergence residual); default 1e-10
   int    replay_diag;                // REPLAY: write replay_diag.txt (divergence of the prolonged flux)
+  int    replay_hold;                // REPLAY: > 0 = load the flux only at replay_hold snapshots per period, hold it between (0 = every step)
   char   rec_dir[512];               // directory holding flux_rec.<pid>.bin
 } BioreactorParams;
 
@@ -125,6 +128,7 @@ static BioreactorParams params_read(const char *path) {
   p.frames_per_period = 13;   // ~Kim et al.'s cadence; interval is offset off-period (see BioReactor.c)
   p.tracer_D_scale    = 1.0;  // liquid-phase tracer diffusivity multiplier
   p.oxy_D_scale       = 1.0;  // liquid-phase oxygen diffusivity multiplier
+  p.sigma_scale       = 1.0;  // surface tension multiplier
   p.snap_start_cycle  = 0.0;  // field snapshots off unless a window is given
   p.snap_end_cycle    = 0.0;
   p.t_rec0            = -1.0; // record start unset: BioReactor.c falls back to t_mix
@@ -179,6 +183,8 @@ static BioreactorParams params_read(const char *path) {
       p.tracer_D_scale = tok_double(json, &tokens[++i]);
     else if (jsoneq(json, &tokens[i], "oxy_D_scale"))
       p.oxy_D_scale = tok_double(json, &tokens[++i]);
+    else if (jsoneq(json, &tokens[i], "sigma_scale"))
+      p.sigma_scale = tok_double(json, &tokens[++i]);
     else if (jsoneq(json, &tokens[i], "snap_start_cycle"))
       p.snap_start_cycle = tok_double(json, &tokens[++i]);
     else if (jsoneq(json, &tokens[i], "snap_end_cycle"))
@@ -197,6 +203,8 @@ static BioreactorParams params_read(const char *path) {
       p.replay_project_tol = tok_double(json, &tokens[++i]);
     else if (jsoneq(json, &tokens[i], "replay_diag"))
       p.replay_diag = tok_int(json, &tokens[++i]);
+    else if (jsoneq(json, &tokens[i], "replay_hold"))
+      p.replay_hold = tok_int(json, &tokens[++i]);
     else if (jsoneq(json, &tokens[i], "rec_dir")) {
       jsmntok_t *v = &tokens[++i];
       int len = v->end - v->start;
@@ -224,26 +232,34 @@ static BioreactorParams params_read(const char *path) {
       p.restart_continue = tok_int(json, &tokens[++i]);
     else if (jsoneq(json, &tokens[i], "t_checkpoint"))
       p.t_checkpoint = tok_double(json, &tokens[++i]);
-    else if (jsoneq(json, &tokens[i], "omega_b_prev"))
+    else if (jsoneq(json, &tokens[i], "omega_b_prev")) {
       p.omega_b_prev = tok_double(json, &tokens[++i]);
+      p.has_prev_keys = 1;
+    }
     else if (jsoneq(json, &tokens[i], "theta_max_prev")) {
       tok_array(json, tokens, ++i, p.theta_max_prev, N_MAX);
       i += tokens[i].size;
+      p.has_prev_keys = 1;
     }
     else if (jsoneq(json, &tokens[i], "phi_angular_prev")) {
       tok_array(json, tokens, ++i, p.phi_angular_prev, N_MAX);
       i += tokens[i].size;
+      p.has_prev_keys = 1;
     }
     else if (jsoneq(json, &tokens[i], "amplitude_h_prev")) {
       tok_array(json, tokens, ++i, p.amplitude_h_prev, N_MAX);
       i += tokens[i].size;
+      p.has_prev_keys = 1;
     }
     else if (jsoneq(json, &tokens[i], "phi_horizontal_prev")) {
       tok_array(json, tokens, ++i, p.phi_horizontal_prev, N_MAX);
       i += tokens[i].size;
+      p.has_prev_keys = 1;
     }
-    else if (jsoneq(json, &tokens[i], "omega_h_prev"))
+    else if (jsoneq(json, &tokens[i], "omega_h_prev")) {
       p.omega_h_prev = tok_double(json, &tokens[++i]);
+      p.has_prev_keys = 1;
+    }
     else if (jsoneq(json, &tokens[i], "geometry")) {
       // geometry is a nested object; walk its key-value pairs
       i++;  // move to the object token

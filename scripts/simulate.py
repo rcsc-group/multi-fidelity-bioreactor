@@ -28,9 +28,24 @@ import subprocess
 import time
 import warnings
 from pathlib import Path
+import sys  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo root
+from scripts import paths  # noqa: E402  (machine-specific folders)
+from scripts import run_key as _rk  # noqa: E402
+
+
+class DuplicateRun(Exception):
+    """The index has a run with the same key (same physics, binary and parent): use its results.
+    ``run_dir`` is that run's folder; ``finished`` tells if its results.json exists."""
+
+    def __init__(self, run_id: str, run_dir: Path, finished: bool):
+        self.run_id, self.run_dir, self.finished = run_id, run_dir, finished
+        state = "finished" if finished else "submitted, no results yet (if it failed, resubmit it under its own run_id)"
+        super().__init__(f"same run key as {run_id} ({state}): {run_dir}. "
+                         f"Use its results, or pass allow_duplicate=True for a deliberate repeat.")
 
 _DEFAULT_TEMPLATE = Path(__file__).parents[1] / "config" / "slurm_mpi_template.sh"
-_DEFAULT_MPI_SCRATCH_ROOT = Path("/oscar/scratch/eaguerov/mpi_runs")
+_DEFAULT_MPI_SCRATCH_ROOT = Path(f"{paths.SCRATCH}/mpi_runs")
 _DEFAULT_BINARY   = Path(__file__).parents[1] / "build" / "BioReactor"
 
 
@@ -51,6 +66,67 @@ def _t_mix_nd(params: dict) -> float:
     T_bio   = L / U
     T_per_st = T_per / T_bio
     return T_per_st * n_mix_cycles
+
+
+RESTART_PREV_KEYS = ("omega_b_prev", "theta_max_prev")
+# Binaries built from src/ since 2026-11-13 take a restart's source forcing from the dump's label
+# (checkpoint.phase, src/forcing_state.h) and refuse *_prev keys. Older binaries need *_prev. The new solver
+# prints "restart refused", so the string marks a binary that reads the label.
+LABEL_MARKER = b"restart refused"
+
+
+def binary_reads_label(binary) -> bool:
+    """True if `binary` takes the source forcing from the checkpoint label. None or a missing file means the
+    binary built from this src/, which does."""
+    if binary is None or not Path(binary).is_file():
+        return True
+    return LABEL_MARKER in Path(binary).read_bytes()
+
+
+def source_forcing_keys(src: dict, binary) -> dict:
+    """The *_prev keys a restart from a dump of run `src` needs with `binary`: none for a binary that reads the
+    label, src's forcing for an older binary."""
+    if binary_reads_label(binary):
+        return {}
+    return {"omega_b_prev": src["omega_b"], "theta_max_prev": list(src["theta_max"]),
+            "phi_angular_prev": list(src["phi_angular"]), "amplitude_h_prev": list(src["amplitude_h"]),
+            "phi_horizontal_prev": list(src["phi_horizontal"]), "omega_h_prev": src["omega_h"]}
+
+
+def _check_restart_forcing(params: dict, checkpoint=None) -> None:
+    """Refuse a restart that does not say, in exactly one place, which forcing it continues.
+
+    Every restart ramps the forcing from its source to params.json over 3 periods. A binary that reads the
+    label takes the source from checkpoint.phase next to the dump; *_prev keys next to such a label are a second
+    source and are refused; an old label (phase only) still needs *_prev. An older binary needs *_prev: with
+    none it ramps from zero rocking while the liquid still sloshes (fig9_l9_rpm37.5_ext1: velocity +49 % after
+    the seam). A replay run (rec_dir set) is not driven by the forcing.
+    Pitfall "restart-ramp" in docs_site/developer/solver-pitfalls.md.
+    """
+    if params.get("t_checkpoint", 0) <= 0 or "rec_dir" in params:
+        return
+    rid = params.get("run_id")
+    prev = sorted(k for k in params if k.endswith("_prev"))
+    if not binary_reads_label(params.get("_binary")):
+        missing = [k for k in RESTART_PREV_KEYS if k not in params]
+        if missing:
+            raise ValueError(f"{rid}: restart without {missing}: this binary would ramp the forcing again from "
+                             f"zero (pitfall restart-ramp, docs_site/developer/solver-pitfalls.md). Build the "
+                             f"params with scripts/submit_continue.build_params.")
+        return
+    if not checkpoint or not Path(checkpoint).exists():
+        return   # a dump that a chained job has yet to write: the solver checks its label
+    label = Path(checkpoint).parent / "checkpoint.phase"
+    if not label.exists():
+        raise ValueError(f"{rid}: no checkpoint.phase (the dump's label) next to {checkpoint}: the solver would "
+                         f"refuse the restart (pitfall restart-ramp). Stage it with submit_continue.stage_phase.")
+    has_forcing = "omega_b" in json.loads(label.read_text())
+    if has_forcing and prev:
+        raise ValueError(f"{rid}: {prev} in params AND a label with the forcing next to the dump: two sources "
+                         f"(pitfall restart-ramp). Remove the *_prev keys.")
+    if not has_forcing and not prev:
+        raise ValueError(f"{rid}: old label (phase only) next to the dump and no *_prev keys: the source "
+                         f"forcing is unknown (pitfall restart-ramp).")
 
 
 def _check_t_end_vs_t_mix(params: dict) -> None:
@@ -101,6 +177,7 @@ def run_local(
     runs_root    = Path(runs_root) if runs_root else project_root / "runs"
     binary       = project_root / "build" / "BioReactor"
 
+    _check_restart_forcing(params)
     _check_t_end_vs_t_mix(params)
     if not binary.exists():
         raise FileNotFoundError(f"BioReactor binary not found at {binary}; run 'make build'")
@@ -135,8 +212,16 @@ def submit_slurm(
     mpi_scratch_root: Path | str | None = None,
     account: str | None = None,
     qos: str | None = None,
+    partition: str | None = None,
+    constraint: str | None = None,
+    allow_duplicate: bool = False,
+    allow_unknown_binary: bool = False,
 ) -> str:
     """Write params.json and submit a SLURM job via sbatch.
+
+    Before it submits, it computes the run key (scripts/run_key.py: physics, binary, parent run) and refuses
+    (DuplicateRun) a run whose key is already in runs_root/_index.jsonl under another run_id, and (ValueError) a
+    binary that is not on disk, and a run_id whose finished results came from other physics.
 
     Parameters
     ----------
@@ -161,6 +246,9 @@ def submit_slurm(
                    compute nodes can't see project_root); defaults to the
                    real OSCAR scratch path. Overridable so tests exercising
                    the MPI staging branch don't touch the real filesystem.
+    allow_duplicate : submit even if the key is already indexed (a deliberate repeat, e.g. a determinism check)
+    allow_unknown_binary : submit with a binary that is not on disk here; the run gets no usable key
+    constraint   : SLURM node feature (--constraint), e.g. "genoa"
 
     Returns
     -------
@@ -169,7 +257,10 @@ def submit_slurm(
     project_root = Path(project_root) if project_root else Path(__file__).parents[1]
     runs_root    = Path(runs_root) if runs_root else project_root / "runs"
     template     = Path(template) if template else _DEFAULT_TEMPLATE
+    _check_restart_forcing(params, checkpoint)
     _check_t_end_vs_t_mix(params)
+    params, key_entry = _keyed(params, runs_root, template, project_root, checkpoint,
+                               allow_duplicate, allow_unknown_binary)
 
     run_dir      = _prepare_run_dir(params, runs_root)
     params_path  = (run_dir / "params.json").resolve()
@@ -201,11 +292,21 @@ def submit_slurm(
         if checkpoint:
             scratch_ck = scratch_base / "checkpoint.dump"
             _shutil.copy2(checkpoint, scratch_ck)
+            label = Path(checkpoint).parent / "checkpoint.phase"   # the dump's label travels with it
+            if label.exists() and label.resolve() != (scratch_base / "checkpoint.phase").resolve():
+                _shutil.copy2(label, scratch_base / "checkpoint.phase")
             checkpoint = str(scratch_ck)
     else:
         effective_params = params_path
+        if checkpoint:   # the solver runs in run_dir and reads the dump's label there
+            import shutil as _shutil
+            label = Path(checkpoint).parent / "checkpoint.phase"
+            if label.exists() and label.resolve() != (run_dir / "checkpoint.phase").resolve():
+                _shutil.copy2(label, run_dir / "checkpoint.phase")
 
-    export_str = f"NONE,PARAMS={effective_params}"
+    # The job sees only these variables (NONE): the submitting checkout and this machine's folders (scripts/paths.py)
+    export_str = (f"NONE,PARAMS={effective_params},MFB_REPO={Path(project_root).resolve()},"
+                  f"MFB_SCRATCH={paths.SCRATCH},BASILISK={paths.BASILISK}")
     if checkpoint:
         export_str += f",DUMP={checkpoint}"
 
@@ -237,13 +338,46 @@ def submit_slurm(
         cmd.insert(1, f"--account={account}")
     if qos:
         cmd.insert(1, f"--qos={qos}")
+    # [PROJECT ADDED, 2026-11-04] partition for the Campaign 2D split (batch 312 cpu cap, batch2 512 cpu cap).
+    if partition:
+        cmd.insert(1, f"--partition={partition}")
+    # Node type (SLURM feature, e.g. "genoa"): per core, OSCAR node types differ ~2.7x for this solver.
+    if constraint:
+        cmd.insert(1, f"--constraint={constraint}")
 
     result = subprocess.run(cmd, capture_output=True, text=True, check=True)
     # sbatch stdout: "Submitted batch job 123456"
     match = re.search(r"(\d+)", result.stdout)
     if not match:
         raise RuntimeError(f"Could not parse job ID from sbatch output: {result.stdout!r}")
+    _rk.append_index(runs_root, key_entry | {"job": match.group(1)})
     return match.group(1)
+
+
+def _keyed(params, runs_root, template, project_root, checkpoint, allow_duplicate, allow_unknown_binary):
+    """The run key checks of submit_slurm. Returns (params with _run_key, index entry); raises on a refusal."""
+    rid = params.get("run_id", "unnamed")
+    binary = params.get("_binary") or _rk.default_binary(template, project_root)
+    bid = _rk.binary_identity(binary)
+    if bid is None and not allow_unknown_binary:
+        raise ValueError(f"{rid}: binary {binary} is not on disk, so the run would have no known code. Build it, "
+                         f"set _binary, or pass allow_unknown_binary=True.")
+    parent_run = Path(checkpoint).parent.name if checkpoint else None
+    known = {e["run_id"]: e for e in _rk.read_index(runs_root)}
+    e = _rk.entry(rid, params, bid, parent_run, known.get(parent_run))
+    finished = Path(runs_root) / rid / "results.json"
+    if finished.exists():
+        old = json.loads((finished.parent / "params.json").read_text()).get("_run_key")
+        if old != e["key"]:
+            raise ValueError(f"{rid}: {finished} exists and came from other params (key {old}); a new run "
+                             f"would mix with it. Use a new run_id.")
+        if not allow_duplicate:
+            raise DuplicateRun(rid, finished.parent, True)
+    dup = None if allow_duplicate else _rk.find_duplicate(runs_root, e)
+    if dup:
+        d = Path(runs_root) / dup["run_id"]
+        raise DuplicateRun(dup["run_id"], d, (d / "results.json").exists())
+    return {**params, "_run_key": e["key"]}, e
 
 
 def get_job_elapsed_seconds(job_id: str) -> float | None:
@@ -361,16 +495,26 @@ if __name__ == "__main__":
     parser.add_argument("--slurm", action="store_true", help="Submit via SLURM instead of running locally")
     parser.add_argument("--walltime", default="04:00:00")
     parser.add_argument("--wait", action="store_true", help="Wait for results.json after SLURM submission")
+    parser.add_argument("--template", default=None, help="SLURM script (default: config/slurm_mpi_template.sh)")
+    parser.add_argument("--runs-root", default=None, help="Folder of run directories (default: runs/)")
+    parser.add_argument("--allow-duplicate", action="store_true",
+                        help="Submit even if a run with the same key exists (a deliberate repeat)")
     args = parser.parse_args()
 
     p = json.loads(Path(args.params).read_text())
     root = Path(__file__).parents[1]
+    runs_root = Path(args.runs_root) if args.runs_root else root / "runs"
 
     if args.slurm:
-        job_id = submit_slurm(p, project_root=root, walltime=args.walltime)
+        try:
+            job_id = submit_slurm(p, project_root=root, runs_root=runs_root, walltime=args.walltime,
+                                  template=args.template, allow_duplicate=args.allow_duplicate)
+        except DuplicateRun as e:
+            print(e)
+            sys.exit(3)
         print(f"Submitted job {job_id}")
         if args.wait:
-            run_dir = root / "runs" / p.get("run_id", "unnamed")
+            run_dir = runs_root / p.get("run_id", "unnamed")
             results = wait_for_result(run_dir)
             print(json.dumps(results, indent=2))
     else:

@@ -52,21 +52,32 @@ KIM = "black"
 
 # Level -> hue. Fig 13 is the replica that has been checked against Kim by
 # eye and approved, so its assignments (L6 orange, L8 blue, L9 green,
-# L10 pink) are the ones every other figure moves to match. L7 takes the
+# L10 pink) are the ones every other figure moves to match. L7 took the
 # remaining Okabe-Ito sky blue; it previously held #009E73, which Fig 13
-# had already given to L9.
+# had already given to L9. 2026-11-11 (user): L7 -> vermillion, because sky
+# blue was hard to tell from L8 blue; the x-component moved to mustard.
+# 2026-11-12 (user, after the PI meeting): the PI read the old hues as QoIs (L10 pink = shear stress, L7
+# vermillion = EDR, L8 blue = kLa, L9 green = mixing time). Levels are ORDERED, so they are now one violet
+# ramp, light -> dark (no QoI uses violet); marker size still grows with level. Old: 6 #E69F00, 7 #D55E00,
+# 8 #0072B2, 9 #009E73, 10 #CC79A7. Same day, user: the violet ramp failed (L7 and L8 looked the same) ->
+# palette A from a rendered mock (scratchpad palette_mock.png): hues that no QoI uses, roughly light -> dark.
 LEVEL_COLOUR = {
-    6:  "#E69F00",   # orange
-    7:  "#56B4E9",   # sky blue
-    8:  "#0072B2",   # blue
-    9:  "#009E73",   # bluish green
-    10: "#CC79A7",   # reddish purple
+    6:  "#E8D27A",   # pale mustard (not in the deck)
+    7:  "#D9A300",   # mustard
+    8:  "#9B59B6",   # amethyst
+    9:  "#7A4A2A",   # brown
+    10: "#262626",   # charcoal (Kim stays black: tell apart by line style, dotted = ours)
 }
+
+# Level -> shape, ONLY for one-QoI-per-panel surrogate figures (Results 1 and 3, user 2026-11-12), where
+# "marker = quantity" carries nothing. It clashes with MK (square = EDR): never use both in one figure.
+# Shapes are unreadable below ~4 pt, so the smallest level marker there is >= 4.
+LEVEL_MARKER = {7: "^", 8: "s", 9: "h", 10: "o"}
 
 # Vector components in single-run figures (Figs 2, A.18). Deliberately
 # disjoint from LEVEL_COLOUR: a reader who has learned that blue means L8
 # must not meet a blue that means u_x three figures later.
-COMPONENT_COLOUR = {"x": "#D55E00", "y": "#882255", "z": "#117733"}
+COMPONENT_COLOUR = {"x": "#DDAA33", "y": "#882255", "z": "#117733"}
 
 # Tracer configurations in Figs 5-6. Also disjoint from the level hues.
 TRACER_COLOUR = {
@@ -109,6 +120,7 @@ MK = {
     "elevation": "h",    # free-surface elevation (Figs 14-15)
     "l2":        "X",    # discrete L2 error (Fig A.16c)
     "deff":      "p",    # D_eff/D_phys of the tracer (variance budget, test V)
+    "velocity":  "d",    # liquid velocity rms, sqrt(ux_rms^2 + uy_rms^2) (restart seams)
     # mixing time, by degree of homogeneity
     "chi_0.50":  "v",
     "chi_0.75":  "^",
@@ -174,3 +186,24 @@ def rcparams() -> dict:
 
 
 GRID_KW = {"which": "major", "ls": ":", "alpha": 0.4}
+
+
+# ---- quantity-of-interest colour (2026-11-11, user chose option A = the slide-5 video colour maps) ----
+# Channel: y-label text and axes frame of a panel. Curves keep the LEVEL colour. Known overlap: tau pink is near
+# L10 pink and kLa blue is near L8 blue; the user accepted this.
+QOI_COLOUR = {"tau": "#E05A91", "kla": "#1F6FC0", "edr": "#DA6728", "mix": "#44AA99"}
+
+
+def qoi_colour(q):
+    """q: any QoI key (tau_95_t, edr_max_t, kLa_1T_10, dtmix_0.25, ...) -> its colour."""
+    k = q.lower()
+    return QOI_COLOUR["tau" if k.startswith("tau") else "edr" if k.startswith("edr") else
+                      "kla" if k.startswith("kla") else "mix"]
+
+
+def qoi_axes(ax, q, lw=1.6):
+    """Colour the y label and the frame of a panel by its QoI."""
+    c = qoi_colour(q)
+    ax.yaxis.label.set_color(c)
+    for s in ax.spines.values():
+        s.set_color(c); s.set_linewidth(lw)

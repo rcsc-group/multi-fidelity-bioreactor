@@ -1,15 +1,8 @@
-
-// [PROJECT NOTE] This header began as Kim et al.'s upstream henry_oxy2.h
-// (https://github.com/rcsc-group/BioReactor/tree/main/DriverCodes). It has
-// grown from 273 to 397 lines in this fork, almost entirely to fix MPI
-// checkpoint-restart bugs that only manifest under conditions upstream never
-// exercises (upstream has no restart at all — see BioReactor.c's [PROJECT
-// ADDED] checkpoint-restart note). Every added block below already carries
-// its own detailed "why" comment (from the debugging thread recorded in
-// experiments/hypothesis_ledger.json and diary.md) — those existing comments
-// ARE this file's project-authorship markers; anything reading as generic
-// Basilisk-style documentation prose (like the "Defaults"/tree-conservation
-// paragraph immediately below) is upstream's original text, unchanged.
+// henry_oxy2.h -- two-phase scalars (oxygen, tracers) with a Henry's-law jump across the interface:
+// advection with the VOF fraction f, and implicit diffusion with the multigrid solver.
+// Origin: Kim et al.'s henry_oxy2.h (https://github.com/rcsc-group/BioReactor, DriverCodes). The added
+// blocks fix MPI and restart problems that a single cold-started run (Kim et al.'s use) never meets; each
+// says why. Text in the Basilisk documentation style is the original.
 //# Advection/diffusion of a soluble tracer
 
 attribute {
@@ -302,6 +295,19 @@ event tracer_diffusion (i++)
       r[] = - cm[]*c[]/dt;
     }
     delete ({phi1, phi2});
+    // A field that is exactly zero everywhere (before its release at t_mix) stays zero: the RHS r = -cm c/dt
+    // is zero, so the solution is zero. Skip the solve then. Exact, and gated on the data, not on t_mix, so
+    // restarts and replays need no special case. Measured 2026-11-23 (diary, profiling): the solve on zero
+    // fields took 26-28 % of the wall time of a pre-release L8 run at 4/16/64 ranks.
+    double cabs = 0.;
+    foreach (reduction(max:cabs))
+      if (fabs (c[]) > cabs)
+        cabs = fabs (c[]);
+    // Keep OUTSIDE the gate: the pressure multigrid depends on this restriction of cm (2026-11-23, diary:
+    // with it inside the gate, outputs changed at 1e-6 before any release and the run became 5x slower,
+    // all in MPI waits; with it here, outputs are bitwise equal to the ungated code).
+    restriction ({cm});
+    if (cabs > 0.) {
     // Propagate the leaf-only phi1+phi2 update to all coarse tree levels so
     // mg_solve starts from a consistent state.  Without this, stale checkpoint
     // values at coarse levels cause the first V-cycle to diverge in restarts.
@@ -384,6 +390,7 @@ event tracer_diffusion (i++)
     mg_solve ({c}, {r}, h_residual, h_relax, &q);
 
     //*/
+    }   // cabs > 0.
   }
 }
 
