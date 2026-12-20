@@ -13,7 +13,9 @@ Reported per rank r: relative L2 error of the truncated record, max |D q_r| over
 face-flux scale, and the rank for 1e-2 / 1e-3 / 1e-4 error. Sampling: one period (steps with t < t0 + T)
 and the whole record, so the periodic and the aperiodic part are separate numbers.
 
-Usage:  uv run python -m scripts.replay_gate_f3.flux_rom REC_DIR T_PERIOD DX OUT.json  (run on a compute node)
+Usage:  uv run python -m scripts.replay_gate_f3.flux_rom REC_DIR NPE T_PERIOD OUT.json [MAX_STEPS]  (run on a compute node)
+All NPE rank files are joined column-wise (same step sequence on every rank). dx cancels in the relative
+divergence, so it is fixed to 1.
 """
 import json
 import sys
@@ -52,13 +54,22 @@ def svd_report(snap: np.ndarray, dx: float, ranks: list[int]) -> dict:
     return out
 
 
-def main(rec_dir: str, t_per: float, dx: float, out: str) -> None:
-    heads, mm, n = read_record(Path(rec_dir))
-    t = heads["t"]
-    snap = np.stack([step_flux(mm, k, n) for k in range(len(t))])
+def main(rec_dir: str, npe: int, t_per: float, out: str, max_steps: int | None = None) -> None:
+    dx = 1.0
+    parts, t = [], None
+    for pid in range(npe):
+        heads, mm, n = read_record(Path(rec_dir), pid)
+        if t is None:
+            t = heads["t"][:max_steps]
+        elif not np.allclose(heads["t"][:len(t)], t):
+            raise ValueError(f"rank {pid}: step sequence differs from rank 0")
+        parts.append(np.stack([step_flux(mm, k, n) for k in range(len(t))]))
+    snap = np.concatenate(parts, axis=1)
+    del parts
+    n = snap.shape[1] // 4
     ranks = [1, 2, 4, 8, 16, 32, 64, 128]
     one = np.nonzero(t < t[0] + t_per * (1 - 1e-9))[0]
-    res = {"rec_dir": rec_dir, "T": t_per, "dx": dx, "n_cells": int(n),
+    res = {"rec_dir": rec_dir, "T": t_per, "npe": npe, "n_cells": int(n),
            "one_period": svd_report(snap[one], dx, ranks), "whole_record": svd_report(snap, dx, ranks)}
     Path(out).write_text(json.dumps(res, indent=1))
     for k in ("one_period", "whole_record"):
@@ -66,4 +77,4 @@ def main(rec_dir: str, t_per: float, dx: float, out: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], float(sys.argv[2]), float(sys.argv[3]), sys.argv[4])
+    main(sys.argv[1], int(sys.argv[2]), float(sys.argv[3]), sys.argv[4], int(sys.argv[5]) if len(sys.argv) > 5 else None)
