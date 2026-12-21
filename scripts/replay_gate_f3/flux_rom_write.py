@@ -5,7 +5,8 @@ Basis: the first K periods of a record, all ranks joined. Modes come from the Gr
     q_trunc(step) = coeff(step) @ modes_p.T ,   coeff = q_full @ modes   (orthogonal projection on r modes),
 with the file header and the per-step headers (i, t, dt, n) copied from the source.
 
-Usage: flux_rom_write.py REC_DIR NPE T_PERIOD K OUT_ROOT R1,R2,... [FULL_PERIODS]
+Usage: flux_rom_write.py REC_DIR NPE T_PERIOD K OUT_ROOT R1,R2,... [FULL_PERIODS [STRIDE]]
+With STRIDE: the basis comes from every STRIDE-th step of the first FULL_PERIODS periods (K unused), output rS<STRIDE>_P<FULL_PERIODS>_r<R>.
 With FULL_PERIODS: the basis still comes from the first K periods, but the written record is the projection of the
 first FULL_PERIODS periods (out of sample), into OUT_ROOT/rK<K>_P<FULL_PERIODS>_r<R>.
 Writes OUT_ROOT/rK<K>_r<R>/flux_rec.<pid>.bin and copies replay_start.dump if it is in REC_DIR.
@@ -92,10 +93,30 @@ def write_projected(rec_dir: Path, out_dir: Path, ur: np.ndarray, r: int, npe: i
         shutil.copy(dump, out_dir / "replay_start.dump")
 
 
+def load_strided(rec_dir: Path, npe: int, nsteps: int, stride: int) -> np.ndarray:
+    """Every stride-th step of the first nsteps steps, all ranks joined: the basis snapshots of a whole-record POD."""
+    idx = np.arange(0, nsteps, stride)
+    parts = []
+    for pid in range(npe):
+        _, mm, _ = read_record(rec_dir, pid)
+        parts.append(np.ascontiguousarray(mm[idx, STEP_HEADER.itemsize:]).view("<f8").reshape(len(idx), -1))
+    return np.concatenate(parts, axis=1)
+
+
 def main(rec_dir: str, npe: int, t_per: float, k_per: int, out_root: str, ranks: list[int],
-         full_periods: int = 0) -> None:
+         full_periods: int = 0, stride: int = 0) -> None:
     rec = Path(rec_dir)
     t0 = read_record(rec, 0)[0]["t"][0]
+    if stride:                                          # whole-record basis from every stride-th step
+        nsteps = int(np.sum(read_record(rec, 0)[0]["t"] < t0 + full_periods * t_per * (1 - 1e-9)))
+        snap = load_strided(rec, npe, nsteps, stride)
+        print("strided basis snapshots", snap.shape[0], flush=True)
+        ur = modes_from_gram(snap, max(ranks))
+        del snap
+        for r in ranks:
+            write_projected(rec, Path(out_root) / f"rS{stride}_P{full_periods}_r{r}", ur, r, npe, nsteps)
+            print("wrote rank", r, flush=True)
+        return
     snap, heads, n = load_steps(rec, npe, t0 + k_per * t_per)
     print("steps", len(heads), "cells/rank", n, flush=True)
     ur = modes_from_gram(snap, max(ranks))
@@ -112,4 +133,5 @@ def main(rec_dir: str, npe: int, t_per: float, k_per: int, out_root: str, ranks:
 
 if __name__ == "__main__":
     main(sys.argv[1], int(sys.argv[2]), float(sys.argv[3]), int(sys.argv[4]), sys.argv[5],
-         [int(x) for x in sys.argv[6].split(",")], int(sys.argv[7]) if len(sys.argv) > 7 else 0)
+         [int(x) for x in sys.argv[6].split(",")], int(sys.argv[7]) if len(sys.argv) > 7 else 0,
+         int(sys.argv[8]) if len(sys.argv) > 8 else 0)
