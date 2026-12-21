@@ -1,4 +1,4 @@
-"""60-period L8 record at 32.5 rpm, theta 7, for kLa_1T_50 (replay of 22 periods never reaches C* = 0.5).
+"""60-period L8 record at 32.5 rpm (ROM_RPM env: other speed), theta 7, for kLa_1T_50 (replay of 22 periods never reaches C* = 0.5).
 Protocol of scripts/replay_lf.py: restart the kmix_l8_rpm32.5 checkpoint (cycle 230), release 1 cycle later, record
 N_REC periods from the release; the record run is itself the coupled reference (record builds are passive).
 Usage:
@@ -7,6 +7,7 @@ Usage:
 After the record job, copy <MPI scratch>/<record run>/replay_start.dump into REC_DIR (the replay restarts from it).
 """
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -15,11 +16,12 @@ from scripts import paths, postprocess as pp, replay_gate as rg  # noqa: E402
 from scripts import replay_lf as lf  # noqa: E402
 
 N_REC = 60
-REC_ID = "romrec60_l8_rpm32.5_th7"
-REC_DIR = Path(f"{paths.DATA}/replay_records/romrec60_l8_rpm32.5_th7")
+RPM, THETA = float(os.environ.get("ROM_RPM", 32.5)), 7.0      # ROM_RPM=37.5 for the second speed
+REC_ID = f"romrec60_l8_rpm{RPM:g}_th7"
+REC_DIR = Path(f"{paths.DATA}/replay_records/{REC_ID}")
 BIN_REC = rg.BIN_DIR / "BioReactor-mpi-record-full-5b487ab"
-BIN_REP = rg.BIN_DIR / "BioReactor-mpi-replay-full-5b487ab"
-RPM, THETA = 32.5, 7.0
+# ROM_BIN: a compact record needs a binary with the ROM reader (src/replay.h), e.g. BioReactor-mpi-replay-rom-wip
+BIN_REP = rg.BIN_DIR / os.environ.get("ROM_BIN", "BioReactor-mpi-replay-full-5b487ab")
 lf.EXCLUDE = "node2356,node2410,node2411"   # replay_lf excludes only node2356
 
 
