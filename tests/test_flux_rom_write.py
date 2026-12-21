@@ -3,7 +3,7 @@
 import numpy as np
 
 from scripts.replay_gate import FILE_HEADER_BYTES, MAGIC, STEP_HEADER, read_record, step_flux
-from scripts.replay_gate_f3.flux_rom_write import load_steps, modes_from_gram, write_truncated
+from scripts.replay_gate_f3.flux_rom_write import load_steps, modes_from_gram, write_projected, write_truncated
 
 
 def _make_record(dirp, npe=2, n=4, m=12):
@@ -38,3 +38,19 @@ def test_window_keeps_only_steps_before_t_end(tmp_path):
     _make_record(tmp_path)
     snap, heads, n = load_steps(tmp_path, 2, 1.55)              # steps with t = 1.0 .. 1.5
     assert len(heads) == 6 and snap.shape == (6, 2 * 4 * n)
+
+
+def test_projected_equals_truncated_for_in_sample_basis(tmp_path):
+    src, a, b = tmp_path / "src", tmp_path / "a", tmp_path / "b"
+    src.mkdir()
+    _make_record(src)
+    snap, heads, n = load_steps(src, 2, 99.0)
+    ur = modes_from_gram(snap, 3)
+    write_truncated(src, a, snap, heads, n, 2, ur, 3)
+    write_projected(src, b, ur, 3, 2, len(heads), block=5)
+    for pid in range(2):
+        ha, ma, na = read_record(a, pid)
+        hb, mb, nb = read_record(b, pid)
+        assert (ha == hb).all()
+        for k in range(len(ha)):
+            assert np.allclose(step_flux(ma, k, na), step_flux(mb, k, nb), atol=1e-10)
