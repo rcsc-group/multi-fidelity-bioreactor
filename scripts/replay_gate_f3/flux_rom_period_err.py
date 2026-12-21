@@ -12,7 +12,10 @@ from pathlib import Path
 import numpy as np
 
 from scripts.replay_gate import read_record
-from scripts.replay_gate_f3.flux_rom_write import _block, load_steps, load_strided, modes_from_gram
+try:
+    from scripts.replay_gate_f3.flux_rom_write import _block, load_steps, load_strided, modes_from_gram
+except ImportError:                        # staged next to flux_rom_write.py (the checkout on Oscar predates both)
+    from flux_rom_write import _block, load_steps, load_strided, modes_from_gram
 
 RANKS = (32, 64, 128, 256)
 
@@ -54,8 +57,8 @@ def main(rec_dir: str, npe: int, t_per: float, nper: int, k_per: int, stride: in
     for name in bases:
         for r in RANKS:
             e = np.array(out_d[name][str(r)])
-            print(name, r, "err period 1 %.4f, 5 %.4f, 20 %.4f, 40 %.4f, 60 %.4f, max %.4f" %
-                  (e[0], e[4], e[19], e[39], e[-1], e.max()))
+            pick = sorted({0, min(4, nper - 1), min(19, nper - 1), min(39, nper - 1), nper - 1})
+            print(name, r, " ".join(f"p{k + 1} {e[k]:.4f}" for k in pick), f"max {e.max():.4f}")
 
 
 if __name__ == "__main__":
