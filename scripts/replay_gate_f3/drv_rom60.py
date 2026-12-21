@@ -20,6 +20,7 @@ REC_DIR = Path(f"{paths.DATA}/replay_records/romrec60_l8_rpm32.5_th7")
 BIN_REC = rg.BIN_DIR / "BioReactor-mpi-record-full-5b487ab"
 BIN_REP = rg.BIN_DIR / "BioReactor-mpi-replay-full-5b487ab"
 RPM, THETA = 32.5, 7.0
+lf.EXCLUDE = "node2356,node2410,node2411"   # replay_lf excludes only node2356
 
 
 def main() -> None:
