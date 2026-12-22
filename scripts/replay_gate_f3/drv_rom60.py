@@ -17,12 +17,14 @@ from scripts import replay_lf as lf  # noqa: E402
 
 N_REC = 60
 RPM, THETA = float(os.environ.get("ROM_RPM", 32.5)), 7.0      # ROM_RPM=37.5 for the second speed
-REC_ID = f"romrec60_l8_rpm{RPM:g}_th7"
+NTASKS = int(os.environ.get("ROM_NTASKS", 16))       # ROM_NTASKS=8: round-off repeat of the coupled run
+REC_ID = f"romrec60_l8_rpm{RPM:g}_th7" + ("" if NTASKS == 16 else f"_np{NTASKS}")
 REC_DIR = Path(f"{paths.DATA}/replay_records/{REC_ID}")
 BIN_REC = rg.BIN_DIR / "BioReactor-mpi-record-full-5b487ab"
 # ROM_BIN: a compact record needs a binary with the ROM reader (src/replay.h), e.g. BioReactor-mpi-replay-rom-wip
 BIN_REP = rg.BIN_DIR / os.environ.get("ROM_BIN", "BioReactor-mpi-replay-full-5b487ab")
 lf.EXCLUDE = "node2356,node2410,node2411"   # replay_lf excludes only node2356
+lf.NTASKS = NTASKS
 
 
 def main() -> None:

@@ -240,18 +240,26 @@ static int  replay_stop = 0;    // the last step of a non-looping record has bee
 
 // Compact record (ROM). A directory with flux_rom.coef is replayed from modes and coefficients instead of
 // flux_rec.<pid>.bin (written by scripts/replay_gate_f3/flux_rom_pack.py):
-//   flux_rom.coef (shared):   char magic[8]="FLXROM01", int r, long long nsteps, then nsteps x (int i, double t,
-//                             double dt) packed (20 bytes), then nsteps x r doubles (coefficients a_k)
-//   flux_rom.<pid>.bin:       char magic[8]="FLXMOD01", int pid, int npe, int r, long long width, then r x width
-//                             doubles (mode m, row-major); width = leaf cells of the rank x REC_NPC
-// One step is rebuilt as q = sum_m a_k[m] * mode_m, in the layout of a record step (see rec_scatter).
-static int    rom_r = 0;                // modes; 0 = full-size record
+//   flux_rom.coef (shared):   char magic[8]="FLXROM02", int r, long long nsteps, int nbin, then nsteps x (int i,
+//                             double t, double dt) packed (20 bytes), nsteps x int (basis bin b_k of the step),
+//                             nsteps x r doubles (coefficients a_k)
+//   flux_rom.<pid>.bin:       char magic[8]="FLXMOD02", int pid, int npe, int nbin*r, long long width, then nbin x r x
+//                             width floats (bin, then mode, row-major); width = leaf cells of the rank x REC_NPC
+// One step is rebuilt as q = sum_m a_k[m] * mode_{b_k,m}, in the layout of a record step (see rec_scatter).
+// The packer bins the steps by the phase inside the rocking period (nbin = 1: one basis for the whole record).
+static int    rom_r = 0, rom_nbin = 0;  // modes per bin (0 = full-size record), bins
 static long   rom_nsteps = 0, rom_idx = 0, rom_coef_pos = 0;
 static long long rom_width = 0;
-static double * rom_modes = NULL;
-static int    * rom_hi = NULL;
-static double * rom_ht = NULL, * rom_hdt = NULL;
+static float  * rom_modes = NULL;
+static int    * rom_hi = NULL, * rom_bin = NULL;
+static double * rom_ht = NULL, * rom_hdt = NULL, * rom_a = NULL;
 static FILE   * fp_coef = NULL;
+
+static void rom_fail (const char * name, const char * why)
+{
+  fprintf (stderr, "ERROR: replay: %s %s (rank %d of %d)\n", name, why, pid(), npe());
+  exit (1);
+}
 
 static int rom_open (void)
 {
@@ -262,58 +270,63 @@ static int rom_open (void)
     return 0;
   char magic[8];
   long long ns;
-  if (fread (magic, 1, 8, fp_coef) != 8 || memcmp (magic, "FLXROM01", 8) || fread (&rom_r, sizeof(int), 1, fp_coef) != 1 ||
-      fread (&ns, sizeof(long long), 1, fp_coef) != 1 || rom_r < 1 || ns < 1) {
-    fprintf (stderr, "ERROR: replay: %s is not a ROM coefficient file\n", name);
-    exit (1);
-  }
+  if (fread (magic, 1, 8, fp_coef) != 8 || memcmp (magic, "FLXROM02", 8) || fread (&rom_r, sizeof(int), 1, fp_coef) != 1 ||
+      fread (&ns, sizeof(long long), 1, fp_coef) != 1 || fread (&rom_nbin, sizeof(int), 1, fp_coef) != 1 ||
+      rom_r < 1 || ns < 1 || rom_nbin < 1)
+    rom_fail (name, "is not a ROM coefficient file");
   rom_nsteps = (long) ns;
   rom_hi = (int *) malloc (ns*sizeof(int));
   rom_ht = (double *) malloc (ns*sizeof(double));
   rom_hdt = (double *) malloc (ns*sizeof(double));
+  rom_bin = (int *) malloc (ns*sizeof(int));
   for (long k = 0; k < ns; k++)
     if (fread (&rom_hi[k], sizeof(int), 1, fp_coef) != 1 || fread (&rom_ht[k], sizeof(double), 1, fp_coef) != 1 ||
-        fread (&rom_hdt[k], sizeof(double), 1, fp_coef) != 1) {
-      fprintf (stderr, "ERROR: replay: %s ends inside the step headers\n", name);
-      exit (1);
-    }
+        fread (&rom_hdt[k], sizeof(double), 1, fp_coef) != 1)
+      rom_fail (name, "ends inside the step headers");
+  if (fread (rom_bin, sizeof(int), ns, fp_coef) != (size_t) ns)
+    rom_fail (name, "ends inside the bin indices");
+  for (long k = 0; k < ns; k++)
+    if (rom_bin[k] < 0 || rom_bin[k] >= rom_nbin)
+      rom_fail (name, "has a bin index out of range");
   rom_coef_pos = ftell (fp_coef);
   snprintf (name, sizeof name, "%s/flux_rom.%d.bin", params.rec_dir, pid());
   FILE * fm = fopen (name, "rb");
-  int rank = -1, np = -1, r2 = -1;
-  if (!fm || fread (magic, 1, 8, fm) != 8 || memcmp (magic, "FLXMOD01", 8) || fread (&rank, sizeof(int), 1, fm) != 1 ||
-      fread (&np, sizeof(int), 1, fm) != 1 || fread (&r2, sizeof(int), 1, fm) != 1 ||
-      fread (&rom_width, sizeof(long long), 1, fm) != 1 || rank != pid() || np != npe() || r2 != rom_r) {
-    fprintf (stderr, "ERROR: replay: %s is not the mode file of rank %d of %d (r = %d)\n", name, pid(), npe(), rom_r);
-    exit (1);
-  }
-  rom_modes = (double *) malloc ((size_t) rom_r*rom_width*sizeof(double));
-  if (fread (rom_modes, sizeof(double), (size_t) rom_r*rom_width, fm) != (size_t) rom_r*rom_width) {
-    fprintf (stderr, "ERROR: replay: %s is truncated\n", name);
-    exit (1);
-  }
+  int rank = -1, np = -1, nm = -1;
+  if (!fm || fread (magic, 1, 8, fm) != 8 || memcmp (magic, "FLXMOD02", 8) || fread (&rank, sizeof(int), 1, fm) != 1 ||
+      fread (&np, sizeof(int), 1, fm) != 1 || fread (&nm, sizeof(int), 1, fm) != 1 ||
+      fread (&rom_width, sizeof(long long), 1, fm) != 1 || rank != pid() || np != npe() || nm != rom_nbin*rom_r)
+    rom_fail (name, "is not the mode file of this run");
+  size_t size = (size_t) nm*rom_width;
+  rom_modes = (float *) malloc (size*sizeof(float));
+  if (!rom_modes || fread (rom_modes, sizeof(float), size, fm) != size)
+    rom_fail (name, "is truncated or does not fit in memory");
   fclose (fm);
+  rom_a = (double *) malloc (rom_r*sizeof(double));
   return 1;
 }
 
-// q = sum_m a[m] * mode_m, for the step rom_idx
+// q = sum_m a[m] * mode_{bin,m}, for the step rom_idx; four modes per pass over buf
 static void rom_step (double * buf)
 {
-  double * a = (double *) malloc (rom_r*sizeof(double));
   if (fseek (fp_coef, rom_coef_pos + (long) rom_idx*rom_r*(long) sizeof(double), SEEK_SET) ||
-      fread (a, sizeof(double), rom_r, fp_coef) != (size_t) rom_r) {
-    fprintf (stderr, "ERROR: replay: cannot read the coefficients of step %ld\n", rom_idx);
-    exit (1);
-  }
+      fread (rom_a, sizeof(double), rom_r, fp_coef) != (size_t) rom_r)
+    rom_fail ("flux_rom.coef", "ends inside the coefficients");
+  const float * base = rom_modes + (size_t) rom_bin[rom_idx]*rom_r*rom_width;
   for (long long j = 0; j < rom_width; j++)
     buf[j] = 0.;
-  for (int m = 0; m < rom_r; m++) {
-    const double * mode = rom_modes + (size_t) m*rom_width;
-    double am = a[m];
+  int m = 0;
+  for (; m + 4 <= rom_r; m += 4) {
+    const float * m0 = base + (size_t) m*rom_width, * m1 = m0 + rom_width,
+                * m2 = m1 + rom_width, * m3 = m2 + rom_width;
+    double a0 = rom_a[m], a1 = rom_a[m + 1], a2 = rom_a[m + 2], a3 = rom_a[m + 3];
     for (long long j = 0; j < rom_width; j++)
-      buf[j] += am*mode[j];
+      buf[j] += a0*m0[j] + a1*m1[j] + a2*m2[j] + a3*m3[j];
   }
-  free (a);
+  for (; m < rom_r; m++) {
+    const float * mode = base + (size_t) m*rom_width;
+    for (long long j = 0; j < rom_width; j++)
+      buf[j] += rom_a[m]*mode[j];
+  }
 }
 
 static int rec_read_head (int * hi, double * ht, double * hdt, long long * hn)
@@ -394,7 +407,7 @@ static void replay_open (void)
     fprintf (ferr, "replay: %ld records (%ld in file), pass of %ld steps, loop %d, from i=%d t=%.17g%s\n",
              rec_nuse, nall, rec_lap, params.replay_loop, i_first, t_first, rom_r > 0 ? ", ROM record" : "");
   if (pid() == 0 && rom_r > 0)
-    fprintf (ferr, "replay: ROM record with %d modes\n", rom_r);
+    fprintf (ferr, "replay: ROM record with %d modes in each of %d bins\n", rom_r, rom_nbin);
 }
 
 // Scalars on a finer grid than the flow: the record holds uf at the flow level; the faces of the finer

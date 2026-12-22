@@ -1,12 +1,14 @@
 """Pack a flux record into the compact ROM format that src/replay.h reads (modes + coefficients).
 
-Basis: POD of every STRIDE-th step of the first FULL_PERIODS periods, all ranks joined (the configuration that
-reproduced kLa_1T_10/25/50 and dtmix_0.50 within 0.4 % at 32.5 rpm, L8, theta 7; see internal/diary.md).
-Files written to OUT_DIR (the layout is documented in src/replay.h, "Compact record (ROM)"):
-  flux_rom.coef      "FLXROM01", int r, int64 nsteps, nsteps x (int32 i, f8 t, f8 dt), nsteps x r f8 coefficients
-  flux_rom.<pid>.bin "FLXMOD01", int32 pid, int32 npe, int32 r, int64 width, r x width f8 (mode m of the rank)
+Basis: the steps are binned by their phase inside the rocking period, and each bin has its own POD basis (all ranks
+joined) from every STRIDE-th step of the bin, over the first FULL_PERIODS periods. See internal/diary.md for the
+flux error and the kLa/dtmix error of each layout. Files written to each OUT_ROOT/b<NBIN>_r<R> (the layout is
+documented in src/replay.h, "Compact record (ROM)"):
+  flux_rom.coef      "FLXROM02", int r, int64 nsteps, int nbin, nsteps x (int32 i, f8 t, f8 dt), nsteps x int32 bin,
+                     nsteps x r f8 coefficients
+  flux_rom.<pid>.bin "FLXMOD02", int32 pid, int32 npe, int32 nbin*r, int64 width, nbin x r x width f4
   replay_start.dump  copied from REC_DIR when present
-Usage: flux_rom_pack.py REC_DIR NPE T_PERIOD FULL_PERIODS STRIDE R OUT_DIR
+Usage: flux_rom_pack.py REC_DIR NPE T_PERIOD FULL_PERIODS STRIDE NBIN R1,R2,... OUT_ROOT
 """
 import shutil
 import struct
@@ -15,39 +17,71 @@ from pathlib import Path
 
 import numpy as np
 
-from scripts.replay_gate import read_record
+from scripts.replay_gate import STEP_HEADER, read_record
 try:
-    from scripts.replay_gate_f3.flux_rom_write import _block, load_strided, modes_from_gram
+    from scripts.replay_gate_f3.flux_rom_write import _block, modes_from_gram
 except ImportError:                        # staged next to flux_rom_write.py (the checkout on Oscar predates both)
-    from flux_rom_write import _block, load_strided, modes_from_gram
+    from flux_rom_write import _block, modes_from_gram
 
-COEF_MAGIC, MODE_MAGIC = b"FLXROM01", b"FLXMOD01"
+COEF_MAGIC, MODE_MAGIC = b"FLXROM02", b"FLXMOD02"
+COEF_HEAD_BYTES, MODE_HEAD_BYTES = 24, 28
 HEAD = np.dtype([("i", "<i4"), ("t", "<f8"), ("dt", "<f8")])          # packed, 20 bytes (no padding)
 
 
-def pack(rec_dir: Path, out_dir: Path, ur: np.ndarray, r: int, npe: int, nsteps: int, block: int = 256) -> None:
-    out_dir.mkdir(parents=True, exist_ok=True)
-    u = ur[:, :r]
+def phase_bins(t: np.ndarray, t_per: float, nbin: int) -> np.ndarray:
+    """Bin of each step: the part of the rocking period (counted from the first step) that holds its time."""
+    return np.minimum((nbin * (((t - t[0]) / t_per) % 1.0)).astype(int), nbin - 1)
+
+
+def binned_modes(rec_dir: Path, npe: int, bins: np.ndarray, stride: int, r: int) -> list:
+    """One basis (width of all ranks, r) per bin, from every stride-th step of the bin."""
+    mms = [read_record(rec_dir, pid)[1] for pid in range(npe)]
+    out = []
+    for b in range(bins.max() + 1):
+        idx = np.nonzero(bins == b)[0][::stride]
+        snap = np.concatenate([np.ascontiguousarray(mm[idx, STEP_HEADER.itemsize:]).view("<f8").reshape(len(idx), -1)
+                               for mm in mms], axis=1)
+        if len(idx) < r:
+            raise ValueError(f"bin {b}: {len(idx)} snapshots for {r} modes; lower the stride")
+        out.append(modes_from_gram(snap, r))
+        print("basis", b, "of", bins.max() + 1, "from", len(idx), "snapshots", flush=True)
+    return out
+
+
+def pack(rec_dir: Path, out_dirs: dict, bases: list, bins: np.ndarray, npe: int, block: int = 256) -> None:
+    """Write one compact record for each entry {r: out_dir}, with the leading r modes of every basis. The bases are
+    orthonormal, so the coefficients of a smaller r are the leading columns of those of the largest r."""
+    rmax, nsteps, nbin = max(out_dirs), len(bins), len(bases)
     mms = [read_record(rec_dir, pid) for pid in range(npe)]
     width = 4 * mms[0][2]
-    coeff = np.empty((nsteps, r))
+    coeff = np.zeros((nsteps, rmax))
     for a in range(0, nsteps, block):
         b = min(a + block, nsteps)
-        coeff[a:b] = sum(_block(mms[p][1], a, b) @ u[p * width:(p + 1) * width] for p in range(npe))
+        for p in range(npe):
+            q = _block(mms[p][1], a, b)
+            for k in np.unique(bins[a:b]):
+                sel = np.nonzero(bins[a:b] == k)[0]
+                coeff[a + sel] += q[sel] @ bases[k][p * width:(p + 1) * width]
     h0 = mms[0][0][:nsteps]
     heads = np.empty(nsteps, dtype=HEAD)
     heads["i"], heads["t"], heads["dt"] = h0["i"], h0["t"], h0["dt"]
-    with open(out_dir / "flux_rom.coef", "wb") as f:
-        f.write(COEF_MAGIC + struct.pack("<iq", r, nsteps))
-        f.write(heads.tobytes())
-        f.write(np.ascontiguousarray(coeff, dtype="<f8").tobytes())
-    for pid in range(npe):
-        with open(out_dir / f"flux_rom.{pid}.bin", "wb") as f:
-            f.write(MODE_MAGIC + struct.pack("<iiiq", pid, npe, r, width))
-            f.write(np.ascontiguousarray(u[pid * width:(pid + 1) * width].T, dtype="<f8").tobytes())   # (r, width)
     dump = Path(rec_dir) / "replay_start.dump"
-    if dump.exists():
-        shutil.copy(dump, out_dir / "replay_start.dump")
+    for r, out_dir in out_dirs.items():
+        out_dir = Path(out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        with open(out_dir / "flux_rom.coef", "wb") as f:
+            f.write(COEF_MAGIC + struct.pack("<iqi", r, nsteps, nbin))
+            f.write(heads.tobytes())
+            f.write(np.ascontiguousarray(bins, dtype="<i4").tobytes())
+            f.write(np.ascontiguousarray(coeff[:, :r], dtype="<f8").tobytes())
+        for pid in range(npe):
+            with open(out_dir / f"flux_rom.{pid}.bin", "wb") as f:
+                f.write(MODE_MAGIC + struct.pack("<iiiq", pid, npe, nbin * r, width))
+                for u in bases:
+                    f.write(np.ascontiguousarray(u[pid * width:(pid + 1) * width, :r].T, dtype="<f4").tobytes())
+        if dump.exists():
+            shutil.copy(dump, out_dir / "replay_start.dump")
+        print("wrote", out_dir, flush=True)
 
 
 def read_rom(out_dir: Path, pid: int):
@@ -55,28 +89,33 @@ def read_rom(out_dir: Path, pid: int):
     out_dir = Path(out_dir)
     raw = (out_dir / "flux_rom.coef").read_bytes()
     assert raw[:8] == COEF_MAGIC
-    r, ns = struct.unpack_from("<iq", raw, 8)
-    off = 20
+    r, ns, nbin = struct.unpack_from("<iqi", raw, 8)
+    off = COEF_HEAD_BYTES
     heads = np.frombuffer(raw, dtype=HEAD, count=ns, offset=off)
-    coeff = np.frombuffer(raw, dtype="<f8", count=ns * r, offset=off + ns * HEAD.itemsize).reshape(ns, r)
+    off += ns * HEAD.itemsize
+    bins = np.frombuffer(raw, dtype="<i4", count=ns, offset=off)
+    coeff = np.frombuffer(raw, dtype="<f8", count=ns * r, offset=off + 4 * ns).reshape(ns, r)
     m = (out_dir / f"flux_rom.{pid}.bin").read_bytes()
     assert m[:8] == MODE_MAGIC
-    rank, npe, r2, width = struct.unpack_from("<iiiq", m, 8)
-    assert rank == pid and r2 == r
-    modes = np.frombuffer(m, dtype="<f8", count=r * width, offset=28).reshape(r, width)
-    return heads, coeff @ modes
+    rank, _, nm, width = struct.unpack_from("<iiiq", m, 8)
+    assert rank == pid and nm == nbin * r
+    modes = np.frombuffer(m, dtype="<f4", count=nm * width, offset=MODE_HEAD_BYTES).reshape(nbin, r, width)
+    q = np.empty((ns, width))
+    for k in range(nbin):
+        q[bins == k] = coeff[bins == k] @ modes[k]
+    return heads, q
 
 
-def main(rec_dir: str, npe: int, t_per: float, full_periods: int, stride: int, r: int, out_dir: str) -> None:
+def main(rec_dir: str, npe: int, t_per: float, full_periods: int, stride: int, nbin: int, ranks: list,
+         out_root: str) -> None:
     rec = Path(rec_dir)
-    t0 = read_record(rec, 0)[0]["t"][0]
-    nsteps = int(np.sum(read_record(rec, 0)[0]["t"] < t0 + full_periods * t_per * (1 - 1e-9)))
-    snap = load_strided(rec, npe, nsteps, stride)
-    ur = modes_from_gram(snap, r)
-    del snap
-    pack(rec, Path(out_dir), ur, r, npe, nsteps)
-    print("packed", nsteps, "steps,", r, "modes ->", out_dir, flush=True)
+    t = read_record(rec, 0)[0]["t"]
+    nsteps = int(np.sum(t < t[0] + full_periods * t_per * (1 - 1e-9)))
+    bins = phase_bins(np.asarray(t[:nsteps]), t_per, nbin)
+    bases = binned_modes(rec, npe, bins, stride, max(ranks))
+    pack(rec, {r: Path(out_root) / f"b{nbin}_r{r}" for r in ranks}, bases, bins, npe)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], int(sys.argv[2]), float(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5]), int(sys.argv[6]), sys.argv[7])
+    main(sys.argv[1], int(sys.argv[2]), float(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5]), int(sys.argv[6]),
+         [int(x) for x in sys.argv[7].split(",")], sys.argv[8])
