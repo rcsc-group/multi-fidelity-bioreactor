@@ -3,7 +3,8 @@
 Protocol of scripts/replay_lf.py (restart the source checkpoint at cycle 230, release 1 cycle later, record ONE period,
 replay it looped), with the current lean binaries and new run ids, so the 2026-10 runs and records stay untouched.
 The replay length is 1.25 x the period at which the coupled run reaches C* = 0.5, plus 5.
-Usage: drv_loop_allsites.py [--dry] [RPM THETA ...]     (no pairs: all 40 sites)
+With --ref: submit instead the coupled reference of each site (same checkpoint, release and length, no record).
+Usage: drv_loop_allsites.py [--dry] [--ref] [RPM THETA ...]     (no pairs: all 40 sites)
 """
 import json
 import math
@@ -20,6 +21,7 @@ lf.REC_ROOT = Path(f"{paths.DATA}/replay_records/lf2")
 lf.REC_BIN = rg.BIN_DIR / "BioReactor-mpi-record-full-5b487ab"
 lf.REP_BIN = rg.BIN_DIR / "BioReactor-mpi-replay-5b487ab"
 lf.EXCLUDE = "node2356,node2410,node2411"
+COUPLED_BIN = rg.BIN_DIR / "BioReactor-mpi-coupled-lean-romref"
 lf.rec_id = lambda rpm, theta: f"lf2rec_l8_rpm{rpm:g}_th{theta:g}"
 lf.lf_id = lambda rpm, theta: f"lf2_l8_rpm{rpm:g}_th{theta:g}"
 
@@ -31,11 +33,31 @@ def replay_cycles(rpm: float, theta: float) -> int:
     return math.ceil(1.25 * (t[np.argmax(c >= 0.5)] - t[np.argmax(c > 0)]) / T) + 5
 
 
+def submit_reference(rpm: float, theta: float, cycles: int, dry: bool) -> str:
+    """Coupled run with the record's protocol (release at cycle 231) over the length of the loop replay."""
+    src = lf.SRC_RUNS / lf.source_id(rpm, theta)
+    ck = src / "checkpoint.dump"
+    sp = json.loads((src / "params.json").read_text())
+    _, T = pp._t_scales(sp)
+    t_ck = lf.checkpoint_time(ck)
+    if abs(t_ck / T - lf.SOURCE_CYCLE) > 0.01:
+        raise RuntimeError(f"{src.name}: checkpoint at cycle {t_ck / T:.4f}, expected {lf.SOURCE_CYCLE:g}")
+    rid = f"lf2ref_l8_rpm{rpm:g}_th{theta:g}"
+    p = lf.record_params(sp, rid, t_ck, lf.REC_ROOT / rid)
+    p.pop("rec_dir"), p.pop("n_rec_periods")
+    p.update(t_end=round(cycles * T, 6), _binary=str(COUPLED_BIN))
+    return "" if dry else lf._submit(p, ck, "05:00:00")
+
+
 def main() -> None:
-    args = [a for a in sys.argv[1:] if a != "--dry"]
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
     sites = [(float(a), float(b)) for a, b in zip(args[::2], args[1::2])] or lf.conditions()
     for rpm, theta in sites:
         lf.N_REPLAY_CYCLES = replay_cycles(rpm, theta)
+        if "--ref" in sys.argv:
+            job = submit_reference(rpm, theta, lf.N_REPLAY_CYCLES, "--dry" in sys.argv)
+            print(f"{rpm:g} {theta:g} cycles {lf.N_REPLAY_CYCLES} ref {job}", flush=True)
+            continue
         info = lf.submit_pair(rpm, theta, dry_run="--dry" in sys.argv)
         print(f"{rpm:g} {theta:g} cycles {lf.N_REPLAY_CYCLES}", info.get("job_record", ""), info.get("job_replay", ""),
               flush=True)
