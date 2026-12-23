@@ -4,7 +4,7 @@ Record: the coupled run of drv_loop_allsites.py --ref (same checkpoint, release 
 kept. Pack: flux_rom_pack.py, then the full record is deleted. Replay: the packed record, played once. Run ids
 romall_rec_l8_* and romall_l8_* (ROM_MODES=N, env: romall_rN_*); grade romall_l8_* against lf2ref_l8_*. At most LANES full records exist at a time
 (about 2.5 GB per recorded period).
-Usage: drv_rom_allsites.py [--dry] [--skip RPM,THETA] [RPM THETA ...]   (no pairs: all 40 sites, shortest first)
+Usage: drv_rom_allsites.py [--dry] [--repack] [--skip RPM,THETA] [RPM THETA ...]   (no pairs: all 40 sites, shortest first)
 """
 import json
 import os
@@ -34,7 +34,7 @@ rm {rec}/flux_rec.*.bin
 """
 
 
-def submit_site(rpm: float, theta: float, after: str | None, dry: bool) -> tuple[str, str, str]:
+def submit_site(rpm: float, theta: float, after: str | None, dry: bool, repack: bool = False) -> tuple[str, str, str]:
     site = f"l8_rpm{rpm:g}_th{theta:g}"
     src = lf.SRC_RUNS / lf.source_id(rpm, theta)
     ck = src / "checkpoint.dump"
@@ -44,6 +44,8 @@ def submit_site(rpm: float, theta: float, after: str | None, dry: bool) -> tuple
     if abs(t_ck / T - lf.SOURCE_CYCLE) > 0.01:
         raise RuntimeError(f"{src.name}: checkpoint at cycle {t_ck / T:.4f}, expected {lf.SOURCE_CYCLE:g}")
     n = d.replay_cycles(rpm, theta)
+    # about 1265 steps per period; a bin must hold more snapshots than modes, so a short record keeps every step
+    stride = STRIDE if n * 1265 / (NBIN * STRIDE) > 1.2 * MODES else 1
     rec, out = ROOT / "romall" / (site + TAG), ROOT / "romall_pack" / (site + TAG)
     rid_rec, rid = f"romall{TAG}_rec_{site}", f"romall{TAG}_{site}"
     pr = lf.record_params(sp, rid_rec, t_ck, rec)
@@ -53,13 +55,13 @@ def submit_site(rpm: float, theta: float, after: str | None, dry: bool) -> tuple
         return "", "", ""
     rec.mkdir(parents=True, exist_ok=True)
     out.mkdir(parents=True, exist_ok=True)
-    job_rec = lf._submit(pr, ck, "05:00:00", dependency=f"afterany:{after}" if after else None)
+    job_rec = "" if repack else lf._submit(pr, ck, "05:00:00", dependency=f"afterany:{after}" if after else None)
     script = rec / "pack.sh"
     script.write_text(PACK_SH.format(exclude=lf.EXCLUDE, log=rec, python=sys.executable, packer=PACKER, rec=rec, T=T,
-                                     n=n, stride=STRIDE, nbin=NBIN, modes=MODES, out=out,
+                                     n=n, stride=stride, nbin=NBIN, modes=MODES, out=out,
                                      dump=rg.scratch_dir(rid_rec) / "replay_start.dump"))
-    job_pack = subprocess.run(["sbatch", "--parsable", f"--dependency=afterok:{job_rec}", "--kill-on-invalid-dep=yes",
-                               str(script)], check=True, capture_output=True, text=True).stdout.strip()
+    wait = [f"--dependency=afterok:{job_rec}", "--kill-on-invalid-dep=yes"] if job_rec else []
+    job_pack = subprocess.run(["sbatch", "--parsable", *wait, str(script)], check=True, capture_output=True, text=True).stdout.strip()
     packdir = out / f"b{NBIN}_r{MODES}"
     p = lf.replay_params(sp, rid, t_ck + lf.N_MIX * T, packdir)
     p.update(n_rec_periods=n, replay_loop=0, t_end=n * T, _binary=str(ROM_BIN))
@@ -78,12 +80,13 @@ def main() -> None:
         i = args.index("--skip")
         skip.add(tuple(float(x) for x in args[i + 1].split(",")))
         del args[i:i + 2]
-    args = [a for a in args if a != "--dry"]
+    repack = "--repack" in args            # the full record is still there: pack and replay only
+    args = [a for a in args if a not in ("--dry", "--repack")]
     sites = [(float(a), float(b)) for a, b in zip(args[::2], args[1::2])] or sorted(
         lf.conditions(), key=lambda s: d.replay_cycles(*s))
     lanes: list[str | None] = [None] * LANES
     for i, (rpm, theta) in enumerate(s for s in sites if s not in skip):
-        jobs = submit_site(rpm, theta, lanes[i % LANES], dry)
+        jobs = submit_site(rpm, theta, lanes[i % LANES], dry, repack)
         lanes[i % LANES] = jobs[1] or None
         print(f"{rpm:g} {theta:g} jobs {' '.join(jobs)}", flush=True)
 
