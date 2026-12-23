@@ -6,10 +6,12 @@ The replay length is 1.25 x the period at which the coupled run reaches C* = 0.5
 With --ref: submit instead the coupled reference of each site (same checkpoint, release and length, no record).
 With --reset: replay the existing lf2 record with the binary that puts f back at each restart of the loop
 (-DREPLAY_RESET_F=1); run ids lf2rst_*.
+LOOP_K=K (env): record K periods and loop them, with the f-reset binary (record + replay); run ids lf2k<K>*.
 Usage: drv_loop_allsites.py [--dry] [--ref | --reset] [RPM THETA ...]     (no pairs: all 40 sites)
 """
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -27,6 +29,24 @@ RESET_BIN = rg.BIN_DIR / "BioReactor-mpi-replay-lean-resetf"
 COUPLED_BIN = rg.BIN_DIR / "BioReactor-mpi-coupled-lean-romref"
 lf.rec_id = lambda rpm, theta: f"lf2rec_l8_rpm{rpm:g}_th{theta:g}"
 lf.lf_id = lambda rpm, theta: f"lf2_l8_rpm{rpm:g}_th{theta:g}"
+K = int(os.environ.get("LOOP_K", 1))
+if K > 1:                                  # K recorded periods, looped with the f reset
+    lf.rec_id = lambda rpm, theta: f"lf2k{K}rec_l8_rpm{rpm:g}_th{theta:g}"
+    lf.lf_id = lambda rpm, theta: f"lf2k{K}_l8_rpm{rpm:g}_th{theta:g}"
+    lf.REP_BIN = rg.BIN_DIR / "BioReactor-mpi-replay-lean-resetf"
+    _record, _replay = lf.record_params, lf.replay_params
+
+    def record_k(sp, rid, t_ck, rec_dir):
+        p = _record(sp, rid, t_ck, rec_dir)
+        p.update(n_rec_periods=K, t_end=round((lf.N_MIX + K) * pp._t_scales(sp)[1], 6))
+        return p
+
+    def replay_k(sp, rid, t_rec0, rec_dir):
+        p = _replay(sp, rid, t_rec0, rec_dir)
+        p.update(n_rec_periods=K)
+        return p
+
+    lf.record_params, lf.replay_params = record_k, replay_k
 
 
 def replay_cycles(rpm: float, theta: float) -> int:

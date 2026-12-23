@@ -2593,3 +2593,7 @@ draft rejected. Note: commit f657b81 skipped the diary hook (NOTEBOOK_OK) withou
 - Fix 2: such cells take the mean liquid activity and each scalar's liquid amount is rescaled to its value before the reset (jobs 11059033-40, running).
 - Fix 2 first build blew up (jobs 11059033-40, three hit 2 h): tracer alpha = 1e30, and a cell with a trace of liquid after the reset (0 < f <= 1e-6) kept the gas activity, giving c2 sums of 1e12 to 1e28. Fixed: any cell with liquid after and none before takes the mean liquid activity.
 - Fix 2 test (jobs 11068904-10, all completed; interface length 1.00), kLa_1T_50 error without -> with reset: 32.5/4 248 -> 8 %, 37.5/9 222 -> 39 %, 25/7 85 -> 9 %, 37.5/7 46 -> -24 %, 15/4 54 -> 16 %; kLa_1T_25 32.5/4 24 -> -0.5 %, 25/7 22 -> 14 %, 37.5/7 89 -> 48 %. The other 35 sites submitted with --reset.
+
+## 2026-12-23 — RESULT looped one-period replay WITH the interface reset at all 40 L8 sites [legion box session]
+- vs matched coupled runs (grade_loop_allsites.py --ref --reset, experiments/multifidelity/replay_loop_allsites_l8_reset.csv), within 5 % (no reset -> reset): kLa_1T_10 34/39 -> 35/39, kLa_1T_25 22/40 -> 26/40, kLa_1T_50 5/40 -> 20/40, dtmix_0.50 37/40 -> 37/40, all four 3 -> 17 of 40. Median |error| with reset 1.3 / 2.2 / 5.0 / 0.5 %, median signed error within 0.5 %. Maximum 33 / 58 / 40 / 20 %.
+- Next, submitted: K = 4 recorded periods looped with the reset at all 40 sites (LOOP_K=4 drv_loop_allsites.py, ids lf2k4*). Deleted the graded one-period records lf2 (141 GB; regenerate with drv_loop_allsites.py).
