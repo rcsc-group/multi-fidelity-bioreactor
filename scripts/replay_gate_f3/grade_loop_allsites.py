@@ -3,7 +3,8 @@
 Both sides are post-processed here from their time series with today's functions (nothing is written into a run).
 The coupled runs released at cycle 80 and the loop records at cycle 231, so the error includes a release effect.
 With --ref the reference is the same-protocol coupled run (drv_loop_allsites.py --ref).
-Usage: grade_loop_allsites.py [--ref] [OUT.csv]
+With --reset the replay graded is lf2rst_* (f reset at each loop restart), against the matched reference.
+Usage: grade_loop_allsites.py [--ref] [--reset] [OUT.csv]
 """
 import csv
 import json
@@ -33,7 +34,7 @@ def main() -> None:
     for rpm, theta in lf.conditions():
         row = {"rpm": rpm, "theta": theta}
         try:
-            a = qois(rg.run_dir(f"lf2_l8_rpm{rpm:g}_th{theta:g}"))
+            a = qois(rg.run_dir(f"lf2{'rst' if '--reset' in sys.argv else ''}_l8_rpm{rpm:g}_th{theta:g}"))
             b = qois(rg.run_dir(f"lf2ref_l8_rpm{rpm:g}_th{theta:g}") if "--ref" in sys.argv
                      else lf.SRC_RUNS / lf.source_id(rpm, theta))
         except (FileNotFoundError, ValueError) as e:

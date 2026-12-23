@@ -238,6 +238,60 @@ static long rec_pos0 = 0;       // file offset of the first step
 static int  rec_pass = 0;       // number of completed passes
 static int  replay_stop = 0;    // the last step of a non-looping record has been read
 
+// -DREPLAY_RESET_F=1: a looped replay puts f back to its value at the first recorded step each time the record
+// restarts. The flux of a pass belongs to that interface; f advected on from the end of the previous pass does not
+// match it, and the mismatch accumulates as interface debris (interface length +46 % after 40 periods, median of 40
+// L8 sites; see internal/diary.md). The scalar fields are left as they are.
+#ifndef REPLAY_RESET_F
+#define REPLAY_RESET_F 0
+#endif
+#if REPLAY_RESET_F
+static double * rec_f0 = NULL;  // f of this rank's leaf cells at the first recorded step
+
+static void rec_f_save (void)
+{
+  rec_f0 = (double *) malloc (rec_leaf_count()*sizeof(double));
+  double * w = rec_f0;
+  foreach (serial)
+    *w++ = f[];
+}
+
+// f goes back to the saved field; the dissolved amount of every scalar in the liquid does not change. A cell holds
+// one activity a = c/(f alpha + 1 - f) for both phases (henry_oxy2.h), and pure gas cells of oxy hold a = 1: a gas
+// cell that turns liquid here would add saturated liquid. Such cells take the mean liquid activity instead, and the
+// activity of all cells with liquid is then scaled so that the liquid amount sum(dv f alpha a) is the one before.
+static void rec_f_reset (void)
+{
+  scalar fold[];
+  double * r = rec_f0;
+  foreach (serial) {
+    fold[] = f[];
+    f[] = *r++;
+  }
+  for (scalar c in stracers) {
+    double m = 0., v = 0.;
+    foreach (reduction(+:m) reduction(+:v)) {
+      m += dv()*fold[]*c.alpha*c[]/(fold[]*c.alpha + (1. - fold[]));
+      v += dv()*fold[]*c.alpha;
+    }
+    double abar = v > 0. ? m/v : 0., mnew = 0.;
+    foreach (reduction(+:mnew)) {
+      // any liquid after and none before: the old activity is the gas one, and times alpha = 1e30 (tracers)
+      // even a trace of liquid would turn it into an enormous amount
+      double act = fold[] <= 1e-6 && f[] > 0. ? abar : c[]/(fold[]*c.alpha + (1. - fold[]));
+      c[] = act*(f[]*c.alpha + (1. - f[]));
+      mnew += dv()*f[]*c.alpha*act;
+    }
+    double k = mnew > 0. ? m/mnew : 1.;
+    foreach()
+      if (f[] > 1e-6)
+        c[] *= k;
+  }
+  boundary ({f});
+  boundary (stracers);
+}
+#endif
+
 // Compact record (ROM). A directory with flux_rom.coef is replayed from modes and coefficients instead of
 // flux_rec.<pid>.bin (written by scripts/replay_gate_f3/flux_rom_pack.py):
 //   flux_rom.coef (shared):   char magic[8]="FLXROM02", int r, long long nsteps, int nbin, then nsteps x (int i,
@@ -398,6 +452,10 @@ static void replay_open (void)
     exit (1);
   }
   tnext = t_first;
+#if REPLAY_RESET_F
+  if (params.replay_loop)
+    rec_f_save();
+#endif
   if (rom_r > 0)
     rom_idx = 0;
   else
@@ -516,6 +574,9 @@ static void replay_load_step (void)
         fseek (fp_rec, rec_pos0, SEEK_SET);
       rec_k = 0;
       rec_pass++;
+#if REPLAY_RESET_F
+      rec_f_reset();
+#endif
     }
     int hi;
     double ht;
