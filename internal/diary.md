@@ -2604,3 +2604,9 @@ draft rejected. Note: commit f657b81 skipped the diary hook (NOTEBOOK_OK) withou
 - Existing data: the coupled runs released at cycle 80 against those released at cycle 231 differ by more than 5 % at kLa_1T_50 at 16 of 40 sites (kLa_1T_25 10/40, kLa_1T_10 8/39). Confounded (older run, older binary; dtmix there is the tracer seed). Clean test submitted: REF_SHIFT=1 drv_loop_allsites.py --ref (release at cycle 232, ids lf2ref1_*, all 40 sites).
 - Deleted the graded K = 4 records replay_records/lf2 (regenerate: LOOP_K=4 drv_loop_allsites.py, 72 core-h).
 
+
+## 2026-12-23 — RESULT the coupled solver against itself, release one period later (40 L8 sites) [legion box session]
+- experiments/multifidelity/coupled_release_shift_l8.csv (grade_release_shift.py): within 5 % kLa_1T_10 34/39, kLa_1T_25 32/40, kLa_1T_50 29/40, dtmix_0.50 37/40, all four 23/40 (K = 4 replay against its matched run: 24/40). Median |difference| 1.0 / 0.7 / 1.4 / 0.3 %; the K = 4 replay errors are 0.0 / 1.2 / 3.3 / 0.2 %. So the replay is not as close as a second coupled run at kLa_1T_25 and kLa_1T_50.
+- At 11 sites the K = 4 replay misses 5 % in a QoI where the coupled repeat stays within 5 % (one of them is the undefined kLa_1T_10 at 37.5/9). One shifted run per site is one sample of the spread.
+- Longer fit windows (grade_kla_window.py, 3 and 5 periods) lower both spreads but do not close the gap; kLa_1T_10 and then kLa_1T_25 lose values.
+- Submitted: LOOP_K=8 at the 16 sites that fail with K = 4 (delete replay_records/lf2 after grading).
