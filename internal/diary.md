@@ -2610,3 +2610,9 @@ draft rejected. Note: commit f657b81 skipped the diary hook (NOTEBOOK_OK) withou
 - At 11 sites the K = 4 replay misses 5 % in a QoI where the coupled repeat stays within 5 % (one of them is the undefined kLa_1T_10 at 37.5/9). One shifted run per site is one sample of the spread.
 - Longer fit windows (grade_kla_window.py, 3 and 5 periods) lower both spreads but do not close the gap; kLa_1T_10 and then kLa_1T_25 lose values.
 - Submitted: LOOP_K=8 at the 16 sites that fail with K = 4 (delete replay_records/lf2 after grading).
+
+## 2026-12-23 — RESULT six coupled releases per site; parity figure [legion box session]
+- 160 coupled runs released 2 to 20 periods after the reference (drv_release_random.py, all completed), with offsets 0 and 1: 6 per site (experiments/multifidelity/coupled_releases_l8.csv; stats_release.py; parity_l8.png from fig_release_spread.py).
+- Release spread (std / mean), median / max over 40 sites: kLa_1T_10 0.9 / 14.4 %, kLa_1T_25 1.9 / 10.4 %, kLa_1T_50 2.6 / 16.8 %, dtmix_0.50 0.7 / 15.7 %. std > 5 % at 3 / 4 / 13 / 4 sites.
+- Against the mean of the 6 releases, within 5 % (K = 4 replay | matched coupled run): kLa_1T_10 36 | 36 of 39, kLa_1T_25 34 | 36, kLa_1T_50 28 | 30, dtmix 37 | 37 of 40; all four 24 | 27. Median |error| 0.7 | 0.7, 1.0 | 1.0, 1.8 | 1.2, 0.4 | 0.5 %. So the replay is nearly as good an estimate of the mean as one coupled run, and behind at kLa_1T_50. The matched run is one of the 6 (favours both columns).
+- POD ROM at all sites: drv_rom_allsites.py (record, pack, replay; at most 6 full records at a time), one-site test 35/9 first.
