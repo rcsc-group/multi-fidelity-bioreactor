@@ -2,11 +2,12 @@
 
 Record: the coupled run of drv_loop_allsites.py --ref (same checkpoint, release and length) with every step's flux
 kept. Pack: flux_rom_pack.py, then the full record is deleted. Replay: the packed record, played once. Run ids
-romall_rec_l8_* and romall_l8_*; grade romall_l8_* against lf2ref_l8_*. At most LANES full records exist at a time
+romall_rec_l8_* and romall_l8_* (ROM_MODES=N, env: romall_rN_*); grade romall_l8_* against lf2ref_l8_*. At most LANES full records exist at a time
 (about 2.5 GB per recorded period).
 Usage: drv_rom_allsites.py [--dry] [--skip RPM,THETA] [RPM THETA ...]   (no pairs: all 40 sites, shortest first)
 """
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -16,7 +17,9 @@ import drv_loop_allsites as d  # noqa: E402
 from scripts import paths, postprocess as pp, replay_gate as rg  # noqa: E402
 
 lf = d.lf
-LANES, NBIN, MODES, STRIDE = 6, 32, 256, 2
+LANES, NBIN, STRIDE = 6, 32, 2
+MODES = int(os.environ.get("ROM_MODES", 256))
+TAG = "" if MODES == 256 else f"_r{MODES}"     # run ids and record folders of another mode count
 ROOT = Path(f"{paths.DATA}/replay_records")
 ROM_BIN = rg.BIN_DIR / "BioReactor-mpi-replay-rom2-wip"
 PACKER = Path(__file__).resolve().parent / "flux_rom_pack.py"
@@ -41,8 +44,8 @@ def submit_site(rpm: float, theta: float, after: str | None, dry: bool) -> tuple
     if abs(t_ck / T - lf.SOURCE_CYCLE) > 0.01:
         raise RuntimeError(f"{src.name}: checkpoint at cycle {t_ck / T:.4f}, expected {lf.SOURCE_CYCLE:g}")
     n = d.replay_cycles(rpm, theta)
-    rec, out = ROOT / "romall" / site, ROOT / "romall_pack" / site
-    rid_rec, rid = f"romall_rec_{site}", f"romall_{site}"
+    rec, out = ROOT / "romall" / (site + TAG), ROOT / "romall_pack" / (site + TAG)
+    rid_rec, rid = f"romall{TAG}_rec_{site}", f"romall{TAG}_{site}"
     pr = lf.record_params(sp, rid_rec, t_ck, rec)
     pr.update(n_rec_periods=n, t_end=round((lf.N_MIX + n) * T, 6), _binary=str(d.lf.REC_BIN))
     if dry:
