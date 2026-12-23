@@ -6,6 +6,8 @@ The replay length is 1.25 x the period at which the coupled run reaches C* = 0.5
 With --ref: submit instead the coupled reference of each site (same checkpoint, release and length, no record).
 With --reset: replay the existing lf2 record with the binary that puts f back at each restart of the loop
 (-DREPLAY_RESET_F=1); run ids lf2rst_*.
+REF_SHIFT=N (env, with --ref): release N periods later (run ids lf2refN_*); measures how much the coupled
+result itself moves with the release time.
 LOOP_K=K (env): record K periods and loop them, with the f-reset binary (record + replay); run ids lf2k<K>*.
 Usage: drv_loop_allsites.py [--dry] [--ref | --reset] [RPM THETA ...]     (no pairs: all 40 sites)
 """
@@ -65,10 +67,11 @@ def submit_reference(rpm: float, theta: float, cycles: int, dry: bool) -> str:
     t_ck = lf.checkpoint_time(ck)
     if abs(t_ck / T - lf.SOURCE_CYCLE) > 0.01:
         raise RuntimeError(f"{src.name}: checkpoint at cycle {t_ck / T:.4f}, expected {lf.SOURCE_CYCLE:g}")
-    rid = f"lf2ref_l8_rpm{rpm:g}_th{theta:g}"
+    shift = int(os.environ.get("REF_SHIFT", 0))
+    rid = f"lf2ref{shift or ''}_l8_rpm{rpm:g}_th{theta:g}"
     p = lf.record_params(sp, rid, t_ck, lf.REC_ROOT / rid)
     p.pop("rec_dir"), p.pop("n_rec_periods")
-    p.update(t_end=round(cycles * T, 6), _binary=str(COUPLED_BIN))
+    p.update(n_mix_cycles=lf.N_MIX + shift, t_end=round((cycles + shift) * T, 6), _binary=str(COUPLED_BIN))
     return "" if dry else lf._submit(p, ck, "05:00:00")
 
 

@@ -2597,3 +2597,10 @@ draft rejected. Note: commit f657b81 skipped the diary hook (NOTEBOOK_OK) withou
 ## 2026-12-23 — RESULT looped one-period replay WITH the interface reset at all 40 L8 sites [legion box session]
 - vs matched coupled runs (grade_loop_allsites.py --ref --reset, experiments/multifidelity/replay_loop_allsites_l8_reset.csv), within 5 % (no reset -> reset): kLa_1T_10 34/39 -> 35/39, kLa_1T_25 22/40 -> 26/40, kLa_1T_50 5/40 -> 20/40, dtmix_0.50 37/40 -> 37/40, all four 3 -> 17 of 40. Median |error| with reset 1.3 / 2.2 / 5.0 / 0.5 %, median signed error within 0.5 %. Maximum 33 / 58 / 40 / 20 %.
 - Next, submitted: K = 4 recorded periods looped with the reset at all 40 sites (LOOP_K=4 drv_loop_allsites.py, ids lf2k4*). Deleted the graded one-period records lf2 (141 GB; regenerate with drv_loop_allsites.py).
+
+## 2026-12-23 — RESULT K = 4 looped periods; the coupled 5 % target is not repeatable for kLa_1T_50 [legion box session]
+- K = 4 recorded periods looped with the reset (experiments/multifidelity/replay_loop_allsites_l8_k4.csv), within 5 % of the matched coupled runs: kLa_1T_10 39/39 (max 0.3 %), kLa_1T_25 35/40, kLa_1T_50 24/40, dtmix_0.50 40/40, all four 24/40 (K = 1: 17/40; 9 sites gained, 2 lost).
+- Cost over the same 40 sites (sacct CPUTimeRAW): coupled references 452 core-h (39 runs, median 11.5); K = 4 record 72 + replay 152 = 224 core-h (2.0x cheaper); K = 1 record 26 + replay about 141 core-h (2.7x). CORRECTION: the earlier "1.8 core-h against 32" was one long site; the replay itself is only about 3x cheaper than the coupled run and dominates the cost.
+- Existing data: the coupled runs released at cycle 80 against those released at cycle 231 differ by more than 5 % at kLa_1T_50 at 16 of 40 sites (kLa_1T_25 10/40, kLa_1T_10 8/39). Confounded (older run, older binary; dtmix there is the tracer seed). Clean test submitted: REF_SHIFT=1 drv_loop_allsites.py --ref (release at cycle 232, ids lf2ref1_*, all 40 sites).
+- Deleted the graded K = 4 records replay_records/lf2 (regenerate: LOOP_K=4 drv_loop_allsites.py, 72 core-h).
+
