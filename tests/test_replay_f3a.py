@@ -34,7 +34,7 @@ def _run(params, checkpoint=None, walltime="04:00:00"):
 
 @pytest.fixture(scope="module")
 def binaries():
-    return {"rec": rg.build_binary("rec-f3", ["-DRECORD_FLUX"]), "replay": rg.build_binary("replay-f3", ["-DREPLAY_FLUX"])}
+    return {"rec": rg.build_binary("rec-f3", ["-DRECORD_FLUX"]), "replay": rg.build_binary("replay-f3", ["-DREPLAY_FLUX", "-DREPLAY_PROLONG=1"])}
 
 
 @pytest.fixture(scope="module")

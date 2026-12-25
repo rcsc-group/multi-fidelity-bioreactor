@@ -21,6 +21,9 @@
 #else
 #define REC_AT_CELL is_leaf(cell)
 #endif
+#ifndef REPLAY_PROLONG
+#define REPLAY_PROLONG 0
+#endif
 #define REC_EPS 1e-9                        // relative tolerance when comparing times
 // -DREC_KIM_FLUX=1 (with -DRECORD_FLUX; default 0): store ufk = fm*face_value(u) instead of uf. It emulates
 // an offline solver that rebuilds the advecting face velocity from the stored cell-centred velocity (not
@@ -402,6 +405,10 @@ static int rec_read_head (int * hi, double * ht, double * hdt, long long * hn)
 // The records of one pass add up to exactly the window length when its last step landed on the window end.
 static void replay_open (void)
 {
+  if (!REPLAY_PROLONG && params.replay_scalar_level > params.fidelity) {
+    fprintf (stderr, "ERROR: replay: replay_scalar_level > fidelity needs a -DREPLAY_PROLONG=1 build\n");
+    exit (1);
+  }
   char name[600];
   rec_file_name (name, sizeof name);
   if (!rom_open()) {
@@ -476,6 +483,10 @@ static void replay_open (void)
 // for the moment a cell is refined: it writes the faces shared with a neighbour only when the neighbour is
 // not refined yet (is_refined()). The tree is already refined, so the cells of the level being
 // prolonged are marked as leaves for the duration of the call, which is the state refine_cell() sees.
+//
+// Off by default (-DREPLAY_PROLONG=1 turns it on): the direct call makes qcc emit stencil code that uses an
+// undeclared fine_r(), which a recent gcc rejects. The replay of scripts/replay.py never refines.
+#if REPLAY_PROLONG
 static void rec_prolong (void)
 {
   for (int l = params.fidelity; l < params.replay_scalar_level; l++) {
@@ -524,6 +535,7 @@ static void rec_prolong (void)
     }
   }
 }
+#endif // REPLAY_PROLONG
 
 // params.replay_diag = 1: per step, into replay_diag.txt, max |div uf|*Delta/max|uf| on the leaf grid, over
 // the cells away from the wall (cs = 1 and the four faces open) and over all cells.
@@ -556,7 +568,7 @@ static void replay_diag (void)
 // so this is |uf| dt/Delta, read directly from a record step: one weight per record value, 1/Delta on full cells.
 static double * rec_w = NULL;
 
-static double rec_cfl (const double * sum, const double * add, double dt_add, long long n)
+static double rec_cfl (const double * sum, double dt_sum, const double * add, double dt_add, long long n)
 {
   if (!rec_w) {
     rec_w = (double *) malloc (n*sizeof(double));
@@ -572,7 +584,7 @@ static double rec_cfl (const double * sum, const double * add, double dt_add, lo
   }
   double c = 0.;
   for (long long j = 0; j < n; j++) {
-    double v = fabs (sum[j] + dt_add*add[j])*rec_w[j];
+    double v = fabs (dt_sum*sum[j] + dt_add*add[j])*rec_w[j];
     if (v > c)
       c = v;
   }
@@ -639,8 +651,7 @@ static void replay_load_step (void)
     }
     if (merge > 1) {
       double * one = (double *) malloc (hn*REC_NPC*sizeof(double)), sum = rec_hdt;
-      for (long long j = 0; j < hn*REC_NPC; j++)
-        buf[j] *= rec_hdt;
+      double scale = rec_hdt;     // buf*scale = sum of flux*dt; buf stays as recorded until a step is added
       int m = 1;
       for (; m < merge; m++) {
         int mi;
@@ -658,7 +669,7 @@ static void replay_load_step (void)
           fprintf (stderr, "ERROR: replay: record ends inside a merged step at step %ld of the pass\n", rec_k);
           exit (1);
         }
-        if (params.replay_cfl > 0. && rec_cfl (buf, one, mdt, hn*REC_NPC) > params.replay_cfl) {
+        if (params.replay_cfl > 0. && rec_cfl (buf, scale, one, mdt, hn*REC_NPC) > params.replay_cfl) {
           if (rom_r > 0)        // this step opens the next merged one
             rom_idx--;
           else
@@ -666,11 +677,13 @@ static void replay_load_step (void)
           break;
         }
         for (long long j = 0; j < hn*REC_NPC; j++)
-          buf[j] += mdt*one[j];
+          buf[j] = scale*buf[j] + mdt*one[j];
+        scale = 1.;
         sum += mdt;
       }
-      for (long long j = 0; j < hn*REC_NPC; j++)
-        buf[j] /= sum;
+      if (m > 1)
+        for (long long j = 0; j < hn*REC_NPC; j++)
+          buf[j] /= sum;
       rec_hdt = sum;
       free (one);
       rec_k += m - 1;           // the last of them is counted below
@@ -687,8 +700,10 @@ static void replay_load_step (void)
       rec_scatter (buf);
     rec_snap = snap;
     free (buf);
+#if REPLAY_PROLONG
     if (params.replay_scalar_level > params.fidelity)
       rec_prolong();
+#endif
     if (params.replay_diag)
       replay_diag();
   }

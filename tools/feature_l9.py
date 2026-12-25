@@ -35,7 +35,7 @@ TAG = "ft9s" if SMOKE else "ft9"
 BIN = {k: rg.BIN_DIR / f"BioReactor-mpi-{k}-{HEAD}" for k in ("xlevel", "record", "replay")}
 FLAGS = {"xlevel": ["-DEXTRA_TRACERS=0", "-DCROSS_LEVEL_WARMSTART=1"],
          "record": ["-DEXTRA_TRACERS=0", "-DCROSS_LEVEL_WARMSTART=1", "-DRECORD_FLUX=1"],
-         "replay": ["-DEXTRA_TRACERS=0", "-DREPLAY_FLUX=1"]}
+         "replay": ["-DEXTRA_TRACERS=0", "-DREPLAY_FLUX=1", "-DREPLAY_PROLONG=1"]}
 X9 = [(25.0, 4.0), (32.5, 7.0)]
 R9 = [(32.5, 7.0), (37.5, 7.0)]
 SITES = sorted(set(X9 + R9))

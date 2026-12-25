@@ -74,7 +74,10 @@ def test_each_pass_of_the_loop_starts_from_the_same_interface(runs):
     steps = len(rg.read_record(runs / "rec")[0])
     weighted_f = np.loadtxt(runs / "loop" / "rec_checksum.txt")[:, 2]
     assert len(weighted_f) >= 2 * steps
-    np.testing.assert_allclose(weighted_f[steps:2 * steps], weighted_f[:steps], rtol=1e-10)
+    # not to round-off: vof.h picks the sweep order from the iteration number, and a pass of an odd number of
+    # steps starts with the other one. Without the reset the passes differ by far more.
+    assert weighted_f[steps] == pytest.approx(weighted_f[0], rel=1e-10)
+    np.testing.assert_allclose(weighted_f[steps:2 * steps], weighted_f[:steps], rtol=1e-4)
 
 
 def test_packed_record_with_merged_steps_stays_close(runs):

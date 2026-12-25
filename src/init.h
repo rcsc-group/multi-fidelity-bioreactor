@@ -137,7 +137,7 @@ static void replay_refine (void)
   if (params.replay_diag != 2) {
   foreach_face()
     fs.x[] = 1.;
-  restriction ({fs});
+  restriction ((scalar *){fs});
   }
   if (params.replay_diag) {
     stats s1 = statsf (f), s2 = statsf (oxy), s3 = statsf (c2), s4 = statsf (c1), s5 = statsf (cs);
@@ -226,7 +226,7 @@ event init (t = 0)
     // after one step).
     foreach_face()
       fs.x[] = 1.;
-    restriction ({fs});
+    restriction ((scalar *){fs});
 #endif
 
     reapply_field_attributes ();
