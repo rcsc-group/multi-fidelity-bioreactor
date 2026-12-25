@@ -22,6 +22,22 @@ Where it stands (L8, 40 sites, within 5 % of the coupled run with the same relea
 - coupled solver against the mean of 5 other releases: about 25/40 (replay 23, whole-run POD 22).
 Not tested: theta 2, L9, L10. Nothing is production ready. Draft command scripts/replay.py is uncommitted.
 
+## 2026-12-25 — Literature (arXiv) on replaying a recorded flow [legion box session]
+- Read in full: Lichtenegger and Pirker 2016 (arXiv:1606.00586, recurrence CFD) and 2017 (arXiv:1706.05934); Klunker et
+  al. 2026 (arXiv:2603.13996, transfer operator). Only arXiv searched; journal work on compartment models not read.
+- Recurrence CFD is our replay: record a short flow, solve only passive scalars on it. Differences: (a) they store
+  snapshots at an interval set by the flow time scale, not every solver step; the replay step follows from a Courant
+  number near 1; (b) they do not loop one segment, they join recorded segments at similar states, with random lengths;
+  (c) their gains (about 100x) come from processes far longer than the record, on expensive flow solvers. Limits they
+  state: passive scalars only; the record needs a full simulation; jumps break local conservation.
+- Transfer operator: for a periodic flow one transition matrix per period; a period then costs one sparse product.
+  Klunker: 250 rotations in under 2 s, but the box size adds numerical diffusion and the mixing times are lower bounds;
+  no oxygen source, and no comparison with a scalar CFD in that paper.
+- Here: about 35 periods to C* = 0.5 against 4 recorded and 80 of flow development. Little time-scale separation, so
+  100x is not available for this kLa definition.
+- To test, in order: merged steps (running); join recorded periods by similarity of f in place of the plain loop;
+  a one-period transition matrix from one recorded period.
+
 ## 2026-12-25 — RUNNING, pre-registered: merged replay steps and ROM-enhanced replay (32.5 rpm, theta 7, L8) [legion box session]
 - Why: the replay takes the recorded time step, and at L8 and L9 surface tension sets that step (2026-11-14 sigma test).
   A replay solves no surface tension. New params.replay_merge = k: k recorded steps become one, with the time-mean flux
