@@ -24,6 +24,15 @@ Where it stands (L8, 40 sites, all four values within 5 % of the mean of 5 other
 Not tested: theta 2, L9, L10. At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
+## 2026-12-25 — RESULT four releases from one compressed record, 40 sites [legion box session]
+- grade_q5.py, stats_q5.py; values in experiments/multifidelity/replay_q5_releases_l8.csv. 162 of 162 runs complete.
+  Bar (a): release 0 equals the plain replay (13 digits, both check sites). Bar (b), 28 or more: met, exactly 28.
+- All four values within 5 % of the mean of the 5 other releases, average of the first N replay releases: N = 1: 24,
+  2: 27, 3: 27, 4: 28 of 40 (one coupled run: 25). N = 4 per value: kLa_1T_10 36/39, kLa_1T_25 37/40, kLa_1T_50 31/40,
+  dtmix_0.50 36/40.
+- Cost: 477 core-h in total, 11.9 per site (record, POD, four replays) against 11.6 for one coupled run. So at equal
+  cost the four-release replay passes 3 sites more than one coupled run.
+
 ## 2026-12-25 — RUNNING, pre-registered: scripts/replay.py at level 9, 12 DFD-talk conditions [legion box session]
 - Elvis chose 12 conditions. drv_l9.py from a fresh clone (ac83354): space-filling over rpm 15-37.5 and theta 2-7 of the
   talk runs that reach C* = 0.25; one first (36.38 rpm, theta 2) to measure cost, memory and compatibility.
