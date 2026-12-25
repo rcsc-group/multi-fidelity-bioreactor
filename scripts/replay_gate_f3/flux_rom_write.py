@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 
 from scripts.replay_gate import FILE_HEADER_BYTES, STEP_HEADER, read_record, step_flux
+from scripts.rom_pack import _block, modes_from_gram
 
 
 def load_steps(rec_dir: Path, npe: int, t_end: float, eps: float = 1e-9):
@@ -32,15 +33,6 @@ def load_steps(rec_dir: Path, npe: int, t_end: float, eps: float = 1e-9):
             raise ValueError(f"rank {pid}: step sequence differs from rank 0")
         parts.append(np.stack([step_flux(mm, k, n) for k in keep]))
     return np.concatenate(parts, axis=1), heads0, n
-
-
-def modes_from_gram(snap: np.ndarray, r_max: int) -> np.ndarray:
-    """First r_max orthonormal spatial modes (4n_total, r_max) of snap (m, 4n_total)."""
-    w, v = np.linalg.eigh(snap @ snap.T)
-    v = v[:, ::-1][:, :r_max]
-    ur = snap.T @ v
-    ur /= np.linalg.norm(ur, axis=0)
-    return ur
 
 
 def write_truncated(rec_dir: Path, out_dir: Path, snap, heads, n, npe: int, ur: np.ndarray, r: int) -> None:
@@ -58,12 +50,6 @@ def write_truncated(rec_dir: Path, out_dir: Path, snap, heads, n, npe: int, ur: 
     dump = Path(rec_dir) / "replay_start.dump"
     if dump.exists():
         shutil.copy(dump, out_dir / "replay_start.dump")
-
-
-def _block(mm, a: int, b: int) -> np.ndarray:
-    """Flux data of steps a..b-1 of one rank file as a (b-a, 4n) float array (one copy)."""
-    raw = np.ascontiguousarray(mm[a:b, STEP_HEADER.itemsize:])
-    return raw.view("<f8").reshape(b - a, -1)
 
 
 def write_projected(rec_dir: Path, out_dir: Path, ur: np.ndarray, r: int, npe: int, nsteps: int, block: int = 256) -> None:

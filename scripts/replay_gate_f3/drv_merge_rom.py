@@ -31,7 +31,7 @@ script.write_text(f"""#!/bin/bash
 #SBATCH --exclude={lf.EXCLUDE} --output={out}/pack_%j.log
 set -euo pipefail
 export OMP_NUM_THREADS=8
-{sys.executable} {Path(__file__).resolve().parent / "flux_rom_pack.py"} {rec} 16 {T:.15f} {K} 1 {NBIN} {",".join(map(str, MODES))} {out}
+{sys.executable} {Path(__file__).resolve().parents[1] / "rom_pack.py"} {rec} 16 {T:.15f} {K} 1 {NBIN} {",".join(map(str, MODES))} {out}
 for d in {dirs}; do cp {dump} $d/replay_start.dump; done
 """)
 pack = subprocess.run(["sbatch", "--parsable", f"--dependency=afterok:{record_job}", "--kill-on-invalid-dep=yes",

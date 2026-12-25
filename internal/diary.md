@@ -22,6 +22,28 @@ Where it stands (L8, 40 sites, within 5 % of the coupled run with the same relea
 - coupled solver against the mean of 5 other releases: about 25/40 (replay 23, whole-run POD 22).
 Not tested: theta 2, L9, L10. Nothing is production ready. Draft command scripts/replay.py is uncommitted.
 
+## 2026-12-25 — RUNNING, pre-registered: at most 2 merged steps under a CFL limit, 40 sites [legion box session]
+- params.replay_cfl = 0.5: a merged step stops before |uf| dt/Delta on a full cell passes 0.5 (the bound of vof.h).
+  drv_q4cfl.py replays the packed records again (q4c_l8_*, replay_diag = 1). Binary replay-cfl-wip.
+- Bar: all four values within 5 % of the mean of the 5 other releases at 23 sites or more; 40 of 40 runs complete; no
+  step with a CFL number above 0.5 after the merging (except recorded steps that are above it alone).
+
+## 2026-12-25 — RESULT ROM-enhanced replay at 40 sites, fixed 2 and 4 merged steps [legion box session]
+- drv_q4_allsites.py, grade_q4.py, stats_q4.py; values in experiments/multifidelity/replay_q4_allsites_l8.csv.
+  25 rpm, 5.5 deg is missing (node2336 cancelled its jobs; resubmitted), so it counts as a fail below. 30/5.5 was rerun
+  by mistake in its place.
+- Sites with all four values within 5 % (of 40):
+                                   mean of 5 other releases   matched coupled run   replay k=1
+    coupled, one run                          25                      -                  -
+    replay k=1 (raw record)                   23                     24                  -
+    ROM replay k=2                            23                     23                 34
+    ROM replay k=4                            12                     13                 22
+- k=2 meets the pre-registered bar (23 or more). k=4 fails it, and 3 sites blew up with a floating-point exception
+  (32.5/9, 35/9, 37.5/7). Some k=4 runs were not made (lost to node2336, not resubmitted).
+- At k=2 the CFL number reaches 1.11 (35/9); vof.h warns above 0.5. No k=2 run failed.
+- Measured core-h per site (mean of 38): record 4 periods 1.68, POD 0.56, k=2 replay 2.02; sum 4.3 against 11.6 for the
+  coupled run from a developed flow (2.7x). k=1 replay: 3.8, sum with record 5.6.
+
 ## 2026-12-25 — RESULT the oxygen field cannot be extrapolated from a part of the run [legion box session]
 - dmd_fields.py on fld_l8_rpm32.5_th7 (64 periods; C* = 0.5 at period 48). Pre-registered bar (rate at 0.5 within 5 %
   with M <= 24): FAIL, C* = 0.5 is not even reached in most fits. Diagnostic: -0.7 % with M = 48, -15 to -61 % with 32.

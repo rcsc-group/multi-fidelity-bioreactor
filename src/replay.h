@@ -294,7 +294,7 @@ static void rec_f_reset (void)
 #endif
 
 // Compact record (ROM). A directory with flux_rom.coef is replayed from modes and coefficients instead of
-// flux_rec.<pid>.bin (written by scripts/replay_gate_f3/flux_rom_pack.py):
+// flux_rec.<pid>.bin (written by scripts/rom_pack.py):
 //   flux_rom.coef (shared):   char magic[8]="FLXROM02", int r, long long nsteps, int nbin, then nsteps x (int i,
 //                             double t, double dt) packed (20 bytes), nsteps x int (basis bin b_k of the step),
 //                             nsteps x r doubles (coefficients a_k)
@@ -552,6 +552,36 @@ static void replay_diag (void)
   }
 }
 
+// The VOF step warns and can blow up when |uf| dt/(Delta cm) > 0.5 on a full cell (vof.h). On a full cell cm = 1,
+// so this is |uf| dt/Delta, read directly from a record step: one weight per record value, 1/Delta on full cells.
+static double * rec_w = NULL;
+
+static double rec_cfl (const double * sum, const double * add, double dt_add, long long n)
+{
+  if (!rec_w) {
+    rec_w = (double *) malloc (n*sizeof(double));
+    double * w = rec_w;
+    foreach_cell() {
+      if (REC_AT_CELL) {
+        if (is_local(cell))
+          for (int m = 0; m < REC_NPC; m++)
+            *w++ = cs[] >= 1. ? 1./Delta : 0.;
+        continue;
+      }
+    }
+  }
+  double c = 0.;
+  for (long long j = 0; j < n; j++) {
+    double v = fabs (sum[j] + dt_add*add[j])*rec_w[j];
+    if (v > c)
+      c = v;
+  }
+#if _MPI
+  mpi_all_reduce (c, MPI_DOUBLE, MPI_MAX);
+#endif
+  return c;
+}
+
 // Called from event vof at the start of every step: takes the place of stability + the Navier-Stokes
 // solve. Sets dt and the time of the next step, and loads the flux that step advects with.
 // With scalars on a grid finer than the flow by k levels, the recorded dt violates the CFL limit of the VOF
@@ -580,7 +610,8 @@ static void replay_load_step (void)
 #endif
     }
     // params.replay_merge = k > 1: the next k recorded steps (fewer at the end of a pass) become one step of
-    // their summed length, with the time-mean flux, which is as divergence-free as the recorded ones. The recorded
+    // their summed length, with the time-mean flux, which is as divergence-free as the recorded ones (fewer
+    // when params.replay_cfl stops the sum). The recorded
     // step of a developed flow at L8 and L9 is set by surface tension, which a replay does not solve.
     int merge = params.replay_merge > 1 && nsub == 1 ? params.replay_merge : 1;
     if (merge > rec_lap - rec_k)
@@ -610,10 +641,12 @@ static void replay_load_step (void)
       double * one = (double *) malloc (hn*REC_NPC*sizeof(double)), sum = rec_hdt;
       for (long long j = 0; j < hn*REC_NPC; j++)
         buf[j] *= rec_hdt;
-      for (int m = 1; m < merge; m++) {
+      int m = 1;
+      for (; m < merge; m++) {
         int mi;
         double mt, mdt;
         long long mn;
+        long pos = rom_r > 0 ? 0 : ftell (fp_rec);
         int ok = rec_read_head (&mi, &mt, &mdt, &mn);
         if (ok && rom_r > 0) {
           rom_step (one);
@@ -625,6 +658,13 @@ static void replay_load_step (void)
           fprintf (stderr, "ERROR: replay: record ends inside a merged step at step %ld of the pass\n", rec_k);
           exit (1);
         }
+        if (params.replay_cfl > 0. && rec_cfl (buf, one, mdt, hn*REC_NPC) > params.replay_cfl) {
+          if (rom_r > 0)        // this step opens the next merged one
+            rom_idx--;
+          else
+            fseek (fp_rec, pos, SEEK_SET);
+          break;
+        }
         for (long long j = 0; j < hn*REC_NPC; j++)
           buf[j] += mdt*one[j];
         sum += mdt;
@@ -633,7 +673,7 @@ static void replay_load_step (void)
         buf[j] /= sum;
       rec_hdt = sum;
       free (one);
-      rec_k += merge - 1;       // the last of them is counted below
+      rec_k += m - 1;           // the last of them is counted below
     }
     // params.replay_hold = n > 0 emulates an offline solver that stores n snapshots per period: the flux is
     // loaded at the first step of each snapshot interval (time from the first record) and held over the rest.

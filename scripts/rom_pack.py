@@ -8,7 +8,8 @@ documented in src/replay.h, "Compact record (ROM)"):
                      nsteps x r f8 coefficients
   flux_rom.<pid>.bin "FLXMOD02", int32 pid, int32 npe, int32 nbin*r, int64 width, nbin x r x width f4
   replay_start.dump  copied from REC_DIR when present
-Usage: flux_rom_pack.py REC_DIR NPE T_PERIOD FULL_PERIODS STRIDE NBIN R1,R2,... OUT_ROOT
+A bin with fewer snapshots than R gets R lowered to that number.
+Usage: rom_pack.py REC_DIR NPE T_PERIOD FULL_PERIODS STRIDE NBIN R1,R2,... OUT_ROOT
 """
 import shutil
 import struct
@@ -17,15 +18,25 @@ from pathlib import Path
 
 import numpy as np
 
-from scripts.replay_gate import STEP_HEADER, read_record
-try:
-    from scripts.replay_gate_f3.flux_rom_write import _block, modes_from_gram
-except ImportError:                        # staged next to flux_rom_write.py (the checkout on Oscar predates both)
-    from flux_rom_write import _block, modes_from_gram
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.replay_gate import STEP_HEADER, read_record  # noqa: E402
 
 COEF_MAGIC, MODE_MAGIC = b"FLXROM02", b"FLXMOD02"
 COEF_HEAD_BYTES, MODE_HEAD_BYTES = 24, 28
 HEAD = np.dtype([("i", "<i4"), ("t", "<f8"), ("dt", "<f8")])          # packed, 20 bytes (no padding)
+
+
+def modes_from_gram(snap: np.ndarray, r_max: int) -> np.ndarray:
+    """First r_max orthonormal spatial modes (4n_total, r_max) of snap (m, 4n_total)."""
+    w, v = np.linalg.eigh(snap @ snap.T)
+    v = v[:, ::-1][:, :r_max]
+    return np.linalg.qr(snap.T @ v)[0]     # QR, not a plain normalisation: stays orthonormal when snapshots are nearly dependent
+
+
+def _block(mm, a: int, b: int) -> np.ndarray:
+    """Flux data of steps a..b-1 of one rank file as a (b-a, 4n) float array (one copy)."""
+    raw = np.ascontiguousarray(mm[a:b, STEP_HEADER.itemsize:])
+    return raw.view("<f8").reshape(b - a, -1)
 
 
 def phase_bins(t: np.ndarray, t_per: float, nbin: int) -> np.ndarray:
@@ -112,8 +123,9 @@ def main(rec_dir: str, npe: int, t_per: float, full_periods: int, stride: int, n
     t = read_record(rec, 0)[0]["t"]
     nsteps = int(np.sum(t < t[0] + full_periods * t_per * (1 - 1e-9)))
     bins = phase_bins(np.asarray(t[:nsteps]), t_per, nbin)
-    bases = binned_modes(rec, npe, bins, stride, max(ranks))
-    pack(rec, {r: Path(out_root) / f"b{nbin}_r{r}" for r in ranks}, bases, bins, npe)
+    most = min(len(np.nonzero(bins == b)[0][::stride]) for b in range(bins.max() + 1))
+    bases = binned_modes(rec, npe, bins, stride, min(max(ranks), most))
+    pack(rec, {min(r, most): Path(out_root) / f"b{nbin}_r{r}" for r in ranks}, bases, bins, npe)
 
 
 if __name__ == "__main__":

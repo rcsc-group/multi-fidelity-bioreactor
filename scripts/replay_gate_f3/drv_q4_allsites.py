@@ -48,7 +48,7 @@ for i, (rpm, theta) in enumerate(s for s in sorted(lf.conditions(), key=lambda s
 #SBATCH --exclude={lf.EXCLUDE} --output={out}/pack_%j.log
 set -euo pipefail
 export OMP_NUM_THREADS=8
-{sys.executable} {Path(__file__).resolve().parent / "flux_rom_pack.py"} {rec} 16 {T:.15f} {K} 1 {NBIN} {MODES} {out}
+{sys.executable} {Path(__file__).resolve().parents[1] / "rom_pack.py"} {rec} 16 {T:.15f} {K} 1 {NBIN} {MODES} {out}
 cp {rg.scratch_dir(f"q4rec_{site}") / "replay_start.dump"} {packdir}/replay_start.dump
 rm {rec}/flux_rec.*.bin
 """)

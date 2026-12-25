@@ -3,7 +3,7 @@
 import numpy as np
 
 from scripts.replay_gate import read_record, step_flux
-from scripts.replay_gate_f3.flux_rom_pack import HEAD, binned_modes, pack, phase_bins, read_rom
+from scripts.rom_pack import HEAD, binned_modes, pack, phase_bins, read_rom
 from tests.test_flux_rom_write import _make_record
 
 

@@ -1,7 +1,7 @@
 """Phase-binned POD ROM (32 bins, 256 modes) at the L8 sites: record -> pack -> replay, per site.
 
 Record: the coupled run of drv_loop_allsites.py --ref (same checkpoint, release and length) with every step's flux
-kept. Pack: flux_rom_pack.py, then the full record is deleted. Replay: the packed record, played once. Run ids
+kept. Pack: scripts/rom_pack.py, then the full record is deleted. Replay: the packed record, played once. Run ids
 romall_rec_l8_* and romall_l8_* (ROM_MODES=N, env: romall_rN_*); grade romall_l8_* against lf2ref_l8_*. At most LANES full records exist at a time
 (about 2.5 GB per recorded period).
 Usage: drv_rom_allsites.py [--dry] [--repack] [--skip RPM,THETA] [RPM THETA ...]   (no pairs: all 40 sites, shortest first)
@@ -22,7 +22,7 @@ MODES = int(os.environ.get("ROM_MODES", 256))
 TAG = "" if MODES == 256 else f"_r{MODES}"     # run ids and record folders of another mode count
 ROOT = Path(f"{paths.DATA}/replay_records")
 ROM_BIN = rg.BIN_DIR / "BioReactor-mpi-replay-rom2-wip"
-PACKER = Path(__file__).resolve().parent / "flux_rom_pack.py"
+PACKER = Path(__file__).resolve().parents[1] / "rom_pack.py"
 PACK_SH = """#!/bin/bash
 #SBATCH --job-name=rom-pack --time=10:00:00 --ntasks=1 --cpus-per-task=8 --mem=128G
 #SBATCH --exclude={exclude} --output={log}/pack_%j.log
