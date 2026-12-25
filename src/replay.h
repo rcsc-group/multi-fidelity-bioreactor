@@ -241,9 +241,10 @@ static int  replay_stop = 0;    // the last step of a non-looping record has bee
 // -DREPLAY_RESET_F=1: a looped replay puts f back to its value at the first recorded step each time the record
 // restarts. The flux of a pass belongs to that interface; f advected on from the end of the previous pass does not
 // match it, and the mismatch accumulates as interface debris (interface length +46 % after 40 periods, median of 40
-// L8 sites; see internal/diary.md). The scalar fields are left as they are.
+// L8 sites; see internal/diary.md). The scalar fields are left as they are. On by default; a replay that does not
+// loop (params.replay_loop = 0) is not affected. -DREPLAY_RESET_F=0 gives the loop without the reset.
 #ifndef REPLAY_RESET_F
-#define REPLAY_RESET_F 0
+#define REPLAY_RESET_F 1
 #endif
 #if REPLAY_RESET_F
 static double * rec_f0 = NULL;  // f of this rank's leaf cells at the first recorded step
@@ -578,6 +579,12 @@ static void replay_load_step (void)
       rec_f_reset();
 #endif
     }
+    // params.replay_merge = k > 1: the next k recorded steps (fewer at the end of a pass) become one step of
+    // their summed length, with the time-mean flux, which is as divergence-free as the recorded ones. The recorded
+    // step of a developed flow at L8 and L9 is set by surface tension, which a replay does not solve.
+    int merge = params.replay_merge > 1 && nsub == 1 ? params.replay_merge : 1;
+    if (merge > rec_lap - rec_k)
+      merge = rec_lap - rec_k;
     int hi;
     double ht;
     long long hn;
@@ -585,7 +592,7 @@ static void replay_load_step (void)
       fprintf (stderr, "ERROR: replay: record ends early at step %ld of the pass\n", rec_k);
       exit (1);
     }
-    if (rec_pass == 0 && ((nsub == 1 && hi != iter) || fabs (ht - t) > REC_EPS*(1. + fabs (t)))) {
+    if (rec_pass == 0 && ((nsub == 1 && hi != iter && params.replay_merge <= 1) || fabs (ht - t) > REC_EPS*(1. + fabs (t)))) {
       fprintf (stderr, "ERROR: replay: out of step with the record: i=%d t=%.17g, record has i=%d t=%.17g\n",
                iter, t, hi, ht);
       exit (1);
@@ -598,6 +605,35 @@ static void replay_load_step (void)
     else if (fread (buf, sizeof(double), hn*REC_NPC, fp_rec) != (size_t) (hn*REC_NPC)) {
       fprintf (stderr, "ERROR: replay: truncated record at step %ld\n", rec_k);
       exit (1);
+    }
+    if (merge > 1) {
+      double * one = (double *) malloc (hn*REC_NPC*sizeof(double)), sum = rec_hdt;
+      for (long long j = 0; j < hn*REC_NPC; j++)
+        buf[j] *= rec_hdt;
+      for (int m = 1; m < merge; m++) {
+        int mi;
+        double mt, mdt;
+        long long mn;
+        int ok = rec_read_head (&mi, &mt, &mdt, &mn);
+        if (ok && rom_r > 0) {
+          rom_step (one);
+          rom_idx++;
+        }
+        else if (ok)
+          ok = fread (one, sizeof(double), hn*REC_NPC, fp_rec) == (size_t) (hn*REC_NPC);
+        if (!ok) {
+          fprintf (stderr, "ERROR: replay: record ends inside a merged step at step %ld of the pass\n", rec_k);
+          exit (1);
+        }
+        for (long long j = 0; j < hn*REC_NPC; j++)
+          buf[j] += mdt*one[j];
+        sum += mdt;
+      }
+      for (long long j = 0; j < hn*REC_NPC; j++)
+        buf[j] /= sum;
+      rec_hdt = sum;
+      free (one);
+      rec_k += merge - 1;       // the last of them is counted below
     }
     // params.replay_hold = n > 0 emulates an offline solver that stores n snapshots per period: the flux is
     // loaded at the first step of each snapshot interval (time from the first record) and held over the rest.

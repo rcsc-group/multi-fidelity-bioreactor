@@ -22,6 +22,24 @@ Where it stands (L8, 40 sites, within 5 % of the coupled run with the same relea
 - coupled solver against the mean of 5 other releases: about 25/40 (replay 23, whole-run POD 22).
 Not tested: theta 2, L9, L10. Nothing is production ready. Draft command scripts/replay.py is uncommitted.
 
+## 2026-12-25 — RESULT merged steps and ROM-enhanced replay, one site (32.5 rpm, theta 7, L8) [legion box session]
+- grade_merge.py. Error against the coupled run of the same release, kLa_1T_10 / 25 / 50 / dtmix_0.50 (%), then wall
+  time, core-h and largest CFL:
+    replay k=1            -0.01 / -0.01 / +0.84 / +0.00   10.2 min  2.7  0.29
+    replay k=2            -0.76 / -2.37 / -0.17 / +1.24    6.3 min  1.7  0.58
+    replay k=4            -1.49 / -4.37 / -2.38 / +4.34    3.4 min  0.9  1.15
+    POD 32 modes, k=1     -0.02 / -0.00 / +0.84 / +0.00   12.6 min  3.4  0.29
+    POD 32 modes, k=4     -1.49 / -4.36 / -2.35 / +4.34    4.4 min  1.2  1.15
+    POD 128 modes, k=4    -1.49 / -4.36 / -2.37 / +4.34   10.0 min  2.7  1.15
+  Coupled run 31.3 min, 8.35 core-h; record of 4 periods 1.0 core-h; POD of it 0.36 core-h.
+- The POD of the 4 converged periods changes no value by more than 0.02 % (32 modes per bin, 1.1 GB against 11 GB).
+  So ROM-enhanced replay has the accuracy of the raw replay.
+- Merging: every variant is within 5 % of the coupled run. Against the k = 1 replay the 2 % criterion fails for k = 2
+  (kLa_1T_25 -2.4 %) and k = 4 (-4.4 %). The error grows about linearly with k. Time-step error or flux averaging: not
+  separated. CFL above 0.5 at k = 2 and 4, without a blow-up.
+- Cost against the coupled run from a developed flow, this site: k=1 2.3x, k=2 3.1x, k=4 4.4x.
+- Power: one site.
+
 ## 2026-12-25 — Literature (arXiv) on replaying a recorded flow [legion box session]
 - Read in full: Lichtenegger and Pirker 2016 (arXiv:1606.00586, recurrence CFD) and 2017 (arXiv:1706.05934); Klunker et
   al. 2026 (arXiv:2603.13996, transfer operator). Only arXiv searched; journal work on compartment models not read.
