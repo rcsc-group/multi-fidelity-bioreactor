@@ -22,6 +22,15 @@ Where it stands (L8, 40 sites, within 5 % of the coupled run with the same relea
 - coupled solver against the mean of 5 other releases: about 25/40 (replay 23, whole-run POD 22).
 Not tested: theta 2, L9, L10. Nothing is production ready. Draft command scripts/replay.py is uncommitted.
 
+## 2026-12-25 — RUNNING, pre-registered: extrapolate the oxygen FIELD over periods (32.5 rpm, theta 7, L8) [legion box session]
+- Why before cell-to-cell links: oxygen diffuses at 1.9e-9 m2/s, a cell Peclet number near 5e4 at L8, so numerical
+  mixing sets kLa (and kLa halves per level, T10 2026-10). Links would replace the solver's mixing with another one.
+  Skipping periods keeps it. The minmod limiter makes the map only approximately linear.
+- Replay of the 4-period record with f, cs, oxy written once per period (job 11351150, drv_fields.py, run fld_*).
+  dmd_fields.py: fit the 4-period map from the first M periods, predict the rest.
+- Criterion: the oxygen transfer rate at C* = 0.5 within 5 % of the replayed value with M <= 24 (the site needs about
+  47 periods). Power: one site; it can reject, not generalise. Rate from period samples, not the kLa_1T fit.
+
 ## 2026-12-25 — Literature, second pass (Elvis: three papers are too few) [legion box session]
 - Semantic Scholar without a key refused most requests. OpenAlex: 502 papers from citations of recurrence CFD (157) and
   nine searches, screened by title and abstract. Open PDFs read in full: Du, Blocken, Pirker 2020

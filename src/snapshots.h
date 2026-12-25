@@ -93,4 +93,39 @@ static void write_uv_field (double t_nd)
   free (bux); free (buy); free (bf); free (bcs);
 }
 
-#endif // !REPLAY_FLUX
+#else // REPLAY_FLUX: no velocity; volume fraction, wall fraction and oxygen once per rocking period
+// fields/snap_NNNNNN.bin, same header as above, planes f, cs, oxy; written at the first step at or after each
+// period boundary, for period counts in [snap_start_cycle, snap_end_cycle].
+static double _t_next_snap = -1.;
+static int    _snap_idx = 0;
+
+event field_snapshots (i++)
+{
+  if (params.snap_end_cycle > 0. && out_due (&_t_next_snap, T_per_st) &&
+      t >= params.snap_start_cycle*T_per_st && t <= params.snap_end_cycle*T_per_st) {
+    int n = NN, np = 3;
+    float * buf = (float *) malloc ((size_t) np*n*n*sizeof (float));
+    sample_grid (f,   n, buf);
+    sample_grid (cs,  n, buf + (size_t) n*n);
+    sample_grid (oxy, n, buf + (size_t) 2*n*n);
+    if (pid() == 0) {
+      if (_snap_idx == 0) system ("mkdir -p fields");
+      char path[512];
+      sprintf (path, "fields/snap_%06d.bin", _snap_idx);
+      FILE * fp = fopen (path, "wb");
+      if (!fp) {
+        fprintf (stderr, "write_snapshot: cannot open %s\n", path);
+        exit (1);
+      }
+      double now = t;
+      fwrite (&n, sizeof(int), 1, fp);
+      fwrite (&np, sizeof(int), 1, fp);
+      fwrite (&now, sizeof(double), 1, fp);
+      fwrite (buf, sizeof(float), (size_t) np*n*n, fp);
+      fclose (fp);
+    }
+    _snap_idx++;
+    free (buf);
+  }
+}
+#endif // REPLAY_FLUX
