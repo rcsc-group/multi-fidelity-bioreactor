@@ -21,7 +21,8 @@ Where it stands (L8, 40 sites, all four values within 5 % of the mean of 5 other
 - one coupled run: 25/40. ROM-enhanced replay: 24/40. Raw replay, no merging: 23/40.
 - Cost from a developed flow: 4.6 core-h against 11.6 (2.5x). From fluid at rest about 1.3x (estimate).
 - whole-run POD, 256 modes: 22/40 (35/40 against the matched run), about 4x MORE core-h than the coupled run.
-Not tested: theta 2, L9, L10. The misses are in the sites where the coupled solver does not repeat to 5 % either.
+Not tested: theta 2, L9, L10. At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
+mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
 ## 2026-12-25 — RESULT at most 2 merged steps under a CFL limit, 40 sites [legion box session]
 - q4c_l8_*, grade_q4.py (k = 2c), stats_q4.py. All four values within 5 %: 24/40 against the mean of 5 other releases
