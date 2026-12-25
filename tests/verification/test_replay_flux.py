@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 
 from scripts import paths
+from scripts import replay as rp
 from scripts import replay_gate as rg
 
 from tests.conftest import CANONICAL_PARAMS, PROJECT_ROOT
@@ -36,6 +37,8 @@ def build(tmp, name):
 
 def run(binary, folder, params, restart=None):
     folder.mkdir()
+    if restart and (restart.parent / "checkpoint.phase").exists():
+        shutil.copy(restart.parent / "checkpoint.phase", folder / "checkpoint.phase")
     (folder / "params.json").write_text(json.dumps(params))
     cmd = [str(binary), "params.json"] + ([str(restart)] if restart else [])
     r = subprocess.run(cmd, cwd=folder, capture_output=True, text=True, timeout=1800)
@@ -102,3 +105,15 @@ def test_a_release_at_the_start_gives_the_dumped_release_back(runs):
     d = rg.rel_diff_by_time(a, b, [2, 3])
     assert d["n_common"] > 10
     assert max(d["max"].values()) < 1e-6, d["max"]
+
+
+def test_record_params_restart_from_a_dump_of_the_current_solver(runs):
+    """The label of a fresh dump names the forcing; record_params must then add no *_prev keys (the solver refuses
+    two sources)."""
+    source = json.loads((runs / "rec" / "params.json").read_text())
+    label = rp.checkpoint_label(runs / "rec")
+    assert "omega_b" in label
+    t_ck = rp.checkpoint_time(runs / "rec" / "checkpoint.dump")
+    params = rp.record_params(source, "again", t_ck, runs / "again", 1, runs / "build_record" / "BioReactor", label)
+    params["rec_dir"] = "."
+    run(runs / "build_record" / "BioReactor", runs / "again", params, runs / "rec" / "checkpoint.dump")

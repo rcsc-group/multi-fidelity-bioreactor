@@ -63,16 +63,27 @@ def replay_length(source: Path, params: dict) -> int:
     return math.ceil(1.25 * (t[np.argmax(c >= 0.5)] - t[np.argmax(c > 0)]) / period) + 5
 
 
+def checkpoint_label(source: Path) -> dict:
+    """The label next to the source dump (checkpoint.phase). The solver refuses a restart without it."""
+    label = source / "checkpoint.phase"
+    if not label.exists():
+        raise ValueError(f"{source.name} has no checkpoint.phase next to checkpoint.dump (a run made before the "
+                         "label): continue it once with a current binary, then use the continuation")
+    return json.loads(label.read_text())
+
+
 def record_params(source: dict, run_id: str, t_checkpoint: float, rec_dir: Path, periods: int,
-                  binary: Path = RECORD_BIN) -> dict:
+                  binary: Path = RECORD_BIN, label: dict | None = None) -> dict:
     """Coupled restart from the source checkpoint: release after RELEASE_CYCLES periods, then record `periods`."""
-    p = {k: v for k, v in source.items() if not k.startswith("_") and k not in ("next_run_id", "restart_continue", "t_rec0")}
+    p = {k: v for k, v in source.items() if not k.startswith("_") and not k.endswith("_prev") and k not in ("next_run_id", "restart_continue", "t_rec0")}
     _, period = pp._t_scales(source)
     p.update(run_id=run_id, t_checkpoint=t_checkpoint, t_end=round((RELEASE_CYCLES + periods) * period, 6),
              n_mix_cycles=RELEASE_CYCLES, n_rec_periods=periods, rec_dir=str(rec_dir), _binary=str(binary))
-    for key in ("omega_b", "theta_max", "phi_angular", "amplitude_h", "phi_horizontal", "omega_h"):   # same forcing
-        if key in source:
-            p[f"{key}_prev"] = source[key]
+    # A label that names the forcing (omega_b) is the only source allowed; an older one (time only) needs *_prev.
+    if "omega_b" not in (label or {}):
+        for key in ("omega_b", "theta_max", "phi_angular", "amplitude_h", "phi_horizontal", "omega_h"):
+            if key in source:
+                p[f"{key}_prev"] = source[key]
     return p
 
 
@@ -140,7 +151,8 @@ def submit(source: Path, name: str, *, periods: int = PERIODS, cycles: int | Non
     cycles = cycles or replay_length(source, params)
     rec_dir = REC_ROOT / name
     pack_dir = rec_dir / "pack"
-    rec = record_params(params, f"{name}_record", checkpoint_time(dump), rec_dir, periods, record_bin)
+    rec = record_params(params, f"{name}_record", checkpoint_time(dump), rec_dir, periods, record_bin,
+                        checkpoint_label(source))
     packed = pack_dir / f"b{NBIN}_r{MODES}"
     reps = [replay_params(rec, f"{name}_replay", cycles, packed, merge, replay_bin)] if releases == 1 else [
         replay_params(rec, f"{name}_replay_r{m}", cycles, packed, merge, replay_bin, release=m) for m in range(releases)]

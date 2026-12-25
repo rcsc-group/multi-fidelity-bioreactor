@@ -18,6 +18,7 @@ def source_run(tmp_path):
     d.mkdir()
     (d / "params.json").write_text(json.dumps(SOURCE))
     np.array([50.0]).tofile(d / "checkpoint.dump")
+    (d / "checkpoint.phase").write_text(json.dumps({"t": 50.0}))
     return d
 
 
@@ -91,3 +92,17 @@ def test_combine_is_the_mean_of_the_releases(tmp_path):
     assert json.loads((tmp_path / "x_replay" / "results.json").read_text())["kLa_1T_10"] == 2.0
     with pytest.raises(FileNotFoundError):
         rp.combine(tmp_path, "y")
+
+
+def test_a_label_with_the_forcing_is_the_only_source(tmp_path):
+    old = dict(SOURCE, omega_b_prev=1.0)                      # the source was itself a restart
+    rec = rp.record_params(old, "x_record", 50.0, tmp_path, 4, label={"t": 50.0, "omega_b": 3.4})
+    assert not [k for k in rec if k.endswith("_prev")]
+    assert rp.record_params(old, "x_record", 50.0, tmp_path, 4, label={"t": 50.0})["omega_b_prev"] == SOURCE["omega_b"]
+
+
+def test_a_source_without_a_label_is_refused_before_anything_is_submitted(tmp_path):
+    d = source_run(tmp_path)
+    (d / "checkpoint.phase").unlink()
+    with pytest.raises(ValueError, match="checkpoint.phase"):
+        rp.submit(d, "x", cycles=12, dry=True)
