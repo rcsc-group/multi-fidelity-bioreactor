@@ -25,6 +25,10 @@ The command submits three jobs, each after the one before:
 3. **replay**: the volume fraction and the scalars only, on the compressed record, repeated. It takes up to 2 recorded
    time steps as one (`--merge`), and fewer where the sum would pass a VOF CFL number of 0.5.
 
+With `--releases 4` the third step is four replays, with the oxygen and the tracer released 0, 1, 2 and 3 periods
+after the start, and a small fourth job writes their mean to `runs/my_case_replay/results.json`. kLa and mixing time
+depend on the moment of release, so the mean is better than one release (see below).
+
 The replay length comes from the oxygen curve of the source run (1.25 times the periods it took to reach C* = 0.5,
 plus 5). If the source run has no such curve, give `--cycles N`.
 
@@ -44,7 +48,8 @@ The second row is an estimate from the cost of a 230-period run.
 
 The coupled solver itself does not repeat to 5 % when the release moves by a few periods, most of all for kLa at
 C* = 0.50. So the reference is the mean of five other coupled releases. Sites with all four values within 5 % of it,
-of 40: 24 for this method, 25 for one coupled run.
+of 40: 24 for this method, 25 for one coupled run, and 28 with `--releases 4`. Four releases cost about 11.9
+core-hours per condition, the same as one coupled run.
 
 Without the CFL limit, a merge of 4 steps passes only 12 sites and some runs blow up. Keep the default merge of 2.
 At the fastest conditions the solver can still warn that the VOF CFL number is above 0.5: those are recorded time

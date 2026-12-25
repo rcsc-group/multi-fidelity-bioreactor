@@ -60,6 +60,8 @@ def runs(tmp_path_factory):
                               "rec_dir": str(tmp / "pack" / "b8_r16"), "replay_merge": 2}, start)
     run(replay, tmp / "capped", {**again, "run_id": "capped", "t_end": 3 * period, "replay_loop": 1,
                                  "replay_merge": 2, "replay_cfl": 1e-9}, start)
+    run(replay, tmp / "released", {**again, "run_id": "released", "t_end": 3 * period, "replay_loop": 1,
+                                   "replay_release": 1}, start)
     return tmp
 
 
@@ -92,3 +94,11 @@ def test_a_cfl_limit_below_every_step_stops_all_merging(runs):
     d = rg.rel_diff_by_time(a, b, list(range(2, a.shape[1])))
     assert d["n_common"] > 10
     assert max(d["max"].values()) < 1e-10, d["max"]
+
+
+def test_a_release_at_the_start_gives_the_dumped_release_back(runs):
+    """replay_release drops the scalars of the dump and releases them again: at period 0 nothing may change."""
+    a, b = (rg.load_tr_oxy(runs / n / "tr_oxy.dat") for n in ("loop", "released"))
+    d = rg.rel_diff_by_time(a, b, [2, 3])
+    assert d["n_common"] > 10
+    assert max(d["max"].values()) < 1e-6, d["max"]

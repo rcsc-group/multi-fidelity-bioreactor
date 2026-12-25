@@ -6,6 +6,8 @@ and the scalars on it, repeated until the run is long enough, with MERGE recorde
 docs_site/how-to/replay-scalars.md for what this saves and how accurate it is.
 
     replay.py submit SOURCE_RUN --id NAME [--cycles N]     three chained Slurm jobs: record, pack, replay
+    replay.py submit ... --releases 4                      four replays with shifted releases, and their mean
+    replay.py combine NAME                                 that mean (submitted by --releases itself)
     replay.py clean NAME                                   delete the compressed record of NAME (the results stay)
 
 SOURCE_RUN is the folder of a finished coupled run (params.json, checkpoint.dump) whose flow is developed; the new
@@ -39,6 +41,7 @@ MPI_SCRATCH = Path(f"{paths.SCRATCH}/mpi_runs")
 RELEASE_CYCLES = 1      # oxygen and tracer are released this many periods after the source checkpoint
 PERIODS = 4             # recorded periods (diary 2026-12-23: 4 pass 24 of 40 sites on all four values, 1 pass 17)
 NBIN, MODES = 32, 32    # POD: phase bins of the period, modes per bin (diary 2026-12-25: equals the raw record)
+QOIS = ("kLa_1T_10", "kLa_1T_25", "kLa_1T_50", "dtmix_0.50")
 MERGE = 2               # recorded steps per replay step, at most (diary 2026-12-25: 4 is less accurate)
 CFL = 0.5               # a merged step stops before its VOF CFL number passes this (vof.h's bound)
 
@@ -74,14 +77,17 @@ def record_params(source: dict, run_id: str, t_checkpoint: float, rec_dir: Path,
 
 
 def replay_params(record: dict, run_id: str, cycles: int, rec_dir: Path, merge: int = MERGE,
-                  binary: Path = REPLAY_BIN) -> dict:
-    """Looped replay of the record in `rec_dir`, `cycles` periods long, from the release on."""
+                  binary: Path = REPLAY_BIN, release: int | None = None) -> dict:
+    """Looped replay of the record in `rec_dir`, `cycles` periods long, from the release on. With `release` = m the
+    replay drops the dumped scalars and releases them itself m periods after its start (and runs m periods more)."""
     _, period = pp._t_scales(record)
     p = {k: v for k, v in record.items() if k not in ("t_end", "n_mix_cycles")}
     p.update(run_id=run_id, n_mix_cycles=0, t_checkpoint=record["t_checkpoint"] + RELEASE_CYCLES * period,
              t_end=cycles * period, restart_continue=1, replay_loop=1, replay_scalar_level=record["fidelity"],
              rec_dir=str(rec_dir), replay_merge=merge, replay_cfl=CFL,
              _binary=str(binary))
+    if release is not None:
+        p.update(replay_release=1, n_mix_cycles=release, t_end=(cycles + release) * period)
     return p
 
 
@@ -102,31 +108,51 @@ def pack_script(rec_dir: Path, pack_dir: Path, start_dump: Path, ntasks: int, pe
     return "\n".join(lines) + "\n"
 
 
+def combine(runs_root: Path, name: str) -> dict:
+    """Mean over the releases of every number all of them have; written to RUNS_ROOT/NAME_replay/results.json."""
+    parts = sorted(Path(runs_root).glob(f"{name}_replay_r*/results.json"))
+    if not parts:
+        raise FileNotFoundError(f"no release results for {name} under {runs_root}")
+    got = [json.loads(p.read_text()) for p in parts]
+    mean = {}
+    for key in got[0]:
+        values = [g.get(key) for g in got]
+        if all(isinstance(v, (int, float)) and math.isfinite(v) for v in values):
+            mean[key] = sum(values) / len(values)
+    mean["releases"] = {p.parent.name: {q: g.get(q) for q in QOIS} for p, g in zip(parts, got)}
+    out = Path(runs_root) / f"{name}_replay"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "results.json").write_text(json.dumps(mean, indent=1))
+    return mean
+
+
 def submit(source: Path, name: str, *, periods: int = PERIODS, cycles: int | None = None, runs_root: Path | None = None,
            ntasks: int = 16, mem: str = "4G", walltime: str = "05:00:00", exclude: str | None = None,
-           merge: int = MERGE, pack_mem: str = "64G",
+           merge: int = MERGE, pack_mem: str = "64G", releases: int = 1,
            record_bin: Path = RECORD_BIN, replay_bin: Path = REPLAY_BIN, dry: bool = False) -> dict:
     """Submit the record, pack and replay jobs, each after the one before ends OK. Returns what was (or would be)
     submitted."""
     source, runs_root = Path(source).resolve(), Path(runs_root or ROOT / "runs").resolve()
     params = json.loads((source / "params.json").read_text())
     dump = source / "checkpoint.dump"
-    if periods < 1 or merge < 1:
-        raise ValueError("periods and merge must be 1 or more")
+    if periods < 1 or merge < 1 or releases < 1:
+        raise ValueError("periods, merge and releases must be 1 or more")
     cycles = cycles or replay_length(source, params)
     rec_dir = REC_ROOT / name
     pack_dir = rec_dir / "pack"
     rec = record_params(params, f"{name}_record", checkpoint_time(dump), rec_dir, periods, record_bin)
     packed = pack_dir / f"b{NBIN}_r{MODES}"
-    rep = replay_params(rec, f"{name}_replay", cycles, packed, merge, replay_bin)
-    info = dict(record=rec["run_id"], replay=rep["run_id"], rec_dir=str(rec_dir), cycles=cycles, periods=periods,
-                merge=merge)
+    reps = [replay_params(rec, f"{name}_replay", cycles, packed, merge, replay_bin)] if releases == 1 else [
+        replay_params(rec, f"{name}_replay_r{m}", cycles, packed, merge, replay_bin, release=m) for m in range(releases)]
+    info = dict(record=rec["run_id"], replay=f"{name}_replay", rec_dir=str(rec_dir), cycles=cycles, periods=periods,
+                merge=merge, releases=releases)
     if dry:
         return info
     for b in (record_bin, replay_bin):
         if not binary_is_current(b, ROOT / "src"):
             raise RuntimeError(f"{b} is missing or older than src/: make build-mpi-record build-mpi-replay")
-    taken = [d for d in (runs_root / rec["run_id"], runs_root / rep["run_id"], rec_dir) if d.exists()]
+    taken = [d for d in (runs_root / rec["run_id"], runs_root / info["replay"], *(runs_root / r["run_id"] for r in reps),
+                         rec_dir) if d.exists()]
     if taken:
         raise FileExistsError(f"{taken[0]} exists: pick another --id")
     pack_dir.mkdir(parents=True)
@@ -140,11 +166,20 @@ def submit(source: Path, name: str, *, periods: int = PERIODS, cycles: int | Non
         ["sbatch", "--parsable", f"--dependency=afterok:{info['job_record']}", "--kill-on-invalid-dep=yes",
          str(script)], check=True, capture_output=True, text=True).stdout.strip()
     # submit_slurm copies the checkpoint at submission, but the record's replay_start.dump does not exist yet: stage
-    # the source dump, then replace the copy by a link. The replay starts only after the pack job ended OK.
-    info["job_replay"] = submit_slurm(rep, checkpoint=str(dump), dependency=f"afterok:{info['job_pack']}", **job)
-    staged = MPI_SCRATCH / rep["run_id"] / "checkpoint.dump"
-    staged.unlink()
-    staged.symlink_to(packed / "replay_start.dump")
+    # the source dump, then replace the copy by a link. The replays start only after the pack job ended OK.
+    jobs = []
+    for rep in reps:
+        jobs.append(submit_slurm(rep, checkpoint=str(dump), dependency=f"afterok:{info['job_pack']}", **job))
+        staged = MPI_SCRATCH / rep["run_id"] / "checkpoint.dump"
+        staged.unlink()
+        staged.symlink_to(packed / "replay_start.dump")
+    info["job_replay"] = jobs[0] if releases == 1 else jobs
+    if releases > 1:
+        info["job_combine"] = subprocess.run(
+            ["sbatch", "--parsable", f"--dependency=afterok:{':'.join(jobs)}", "--kill-on-invalid-dep=yes",
+             "--job-name=replay-combine", "--time=00:10:00", "--mem=2G", f"--output={pack_dir}/combine_%j.log",
+             f"--wrap={sys.executable} {Path(__file__).resolve()} combine {name} --runs-root {runs_root}"],
+            check=True, capture_output=True, text=True).stdout.strip()
     return info
 
 
@@ -173,13 +208,21 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--exclude", help="Slurm nodes not to use")
     s.add_argument("--merge", type=int, default=MERGE, help="recorded steps per replay step (1: no merging)")
     s.add_argument("--pack-mem", default="64G", help="memory of the pack job")
+    s.add_argument("--releases", type=int, default=1,
+                   help="replays with the release 0, 1, ... periods after the start; results are their mean")
     s.add_argument("--record-bin", type=Path, default=RECORD_BIN)
     s.add_argument("--replay-bin", type=Path, default=REPLAY_BIN)
     s.add_argument("--dry", action="store_true")
     sub.add_parser("clean").add_argument("name")
+    c = sub.add_parser("combine")
+    c.add_argument("name")
+    c.add_argument("--runs-root", type=Path, default=ROOT / "runs")
     a = vars(ap.parse_args(argv))
-    if a.pop("command") == "clean":
+    command = a.pop("command")
+    if command == "clean":
         print("deleted", clean(a["name"]))
+    elif command == "combine":
+        print(json.dumps(combine(a["runs_root"], a["name"]), indent=1))
     else:
         print(json.dumps(submit(a.pop("source"), a.pop("name"), **a), indent=1))
 

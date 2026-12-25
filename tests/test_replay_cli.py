@@ -70,3 +70,24 @@ def test_clean_deletes_only_a_record(tmp_path, monkeypatch):
     (tmp_path / "y" / "pack" / "b32_r32" / "flux_rom.coef").write_bytes(b"0")
     rp.clean("y")
     assert not (tmp_path / "y").exists()
+
+
+def test_a_shifted_release_runs_that_much_longer(tmp_path):
+    _, period = pp._t_scales(SOURCE)
+    rec = rp.record_params(SOURCE, "x_record", 50.0, tmp_path, 4)
+    rep = rp.replay_params(rec, "x_replay_r2", 30, tmp_path, release=2)
+    assert rep["replay_release"] == 1 and rep["n_mix_cycles"] == 2
+    assert rep["t_end"] == pytest.approx(32 * period)
+    assert "replay_release" not in rp.replay_params(rec, "x_replay", 30, tmp_path)
+
+
+def test_combine_is_the_mean_of_the_releases(tmp_path):
+    for m, (kla, dtmix) in enumerate([(1.0, 3.0), (3.0, float("nan"))]):
+        d = tmp_path / f"x_replay_r{m}"
+        d.mkdir()
+        (d / "results.json").write_text(json.dumps({"kLa_1T_10": kla, "dtmix_0.50": dtmix}))
+    out = rp.combine(tmp_path, "x")
+    assert out["kLa_1T_10"] == 2.0 and "dtmix_0.50" not in out          # not all releases have it
+    assert json.loads((tmp_path / "x_replay" / "results.json").read_text())["kLa_1T_10"] == 2.0
+    with pytest.raises(FileNotFoundError):
+        rp.combine(tmp_path, "y")
