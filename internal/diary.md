@@ -24,6 +24,14 @@ Where it stands (L8, 40 sites, all four values within 5 % of the mean of 5 other
 Not tested: theta 2, L9, L10. At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
+## 2026-12-25 — RUNNING, pre-registered: scripts/replay.py at level 9, 12 DFD-talk conditions [legion box session]
+- Elvis chose 12 conditions. drv_l9.py from a fresh clone (ac83354): space-filling over rpm 15-37.5 and theta 2-7 of the
+  talk runs that reach C* = 0.25; one first (36.38 rpm, theta 2) to measure cost, memory and compatibility.
+- Reference: the talk run itself (one coupled release, another release time than the replay). Yardstick: two coupled L8
+  releases agree within 5 % in 85 % (kLa_1T_10), 81 % (25), 68 % (50), 90 % (dtmix_0.50) of pairs.
+- Bar: kLa_1T_10 and kLa_1T_25 within 5 % at 8 of 12 or more; dtmix_0.50 at (90 % of the sites that have it) minus 2;
+  kLa_1T_50 reported only (few runs reach it). Power: one run per arm; indicative.
+
 ## 2026-12-25 — RUNNING, pre-registered: four releases from one compressed record, 40 sites [legion box session]
 - Why: 5 % at every site is not measurable with one run. The average of 3 coupled releases agrees with the average of the
   other 3 within 5 % (all four values) at only 29 of 40 sites; kLa_1T_50 has a standard error of the 6-run mean above
