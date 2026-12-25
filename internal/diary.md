@@ -2616,3 +2616,10 @@ draft rejected. Note: commit f657b81 skipped the diary hook (NOTEBOOK_OK) withou
 - Release spread (std / mean), median / max over 40 sites: kLa_1T_10 0.9 / 14.4 %, kLa_1T_25 1.9 / 10.4 %, kLa_1T_50 2.6 / 16.8 %, dtmix_0.50 0.7 / 15.7 %. std > 5 % at 3 / 4 / 13 / 4 sites.
 - Against the mean of the 6 releases, within 5 % (K = 4 replay | matched coupled run): kLa_1T_10 36 | 36 of 39, kLa_1T_25 34 | 36, kLa_1T_50 28 | 30, dtmix 37 | 37 of 40; all four 24 | 27. Median |error| 0.7 | 0.7, 1.0 | 1.0, 1.8 | 1.2, 0.4 | 0.5 %. So the replay is nearly as good an estimate of the mean as one coupled run, and behind at kLa_1T_50. The matched run is one of the 6 (favours both columns).
 - POD ROM at all sites: drv_rom_allsites.py (record, pack, replay; at most 6 full records at a time), one-site test 35/9 first.
+
+## 2026-12-25 — RESULT phase-binned POD ROM (32 bins, 256 modes) at all 40 L8 sites [legion box session]
+- experiments/multifidelity/rom_sites_all_l8.csv (drv_rom_allsites.py, grade_rom_allsites.py; 117 jobs completed). Against the matched coupled run, within 5 %: kLa_1T_10 39/39, kLa_1T_25 40/40, kLa_1T_50 36/40, dtmix_0.50 40/40, all four 35/40; median |error| 0.02 / 0.05 / 0.13 / 0.00 %; R2 1.000 / 0.9997 / 0.983 / 1.000.
+- Against the mean of the 6 releases: 37/39, 35/40, 29/40, 37/40, all four 27/40. The matched coupled run scores 36, 36, 30, 37 and 27. In pass counts the ROM is as close to the mean as one coupled run.
+- Fails (all kLa_1T_50): 35/9 (ROM 162, releases 125 to 186, matched 125; 512 modes gives the same), 32.5/4 (+28 % against the mean), 25/5.5 (+8 %), 27.5/5.5 (-10 %). The last three lie outside the release range; 512 modes submitted.
+- Cost, 39 sites: record 746, pack 797, replay 438 core-h, together 1981 against 452 core-h for the coupled runs. The ROM saves storage (about 8 GB per site against 149 GB for a 60-period record), not compute.
+- Full records deleted by the pack jobs. Kept: replay_records/romall_pack (344 GB, the ROM of the 40 sites).
