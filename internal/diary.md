@@ -24,6 +24,18 @@ Where it stands (L8, 40 sites, all four values within 5 % of the mean of 5 other
 Not tested: theta 2, L9, L10. At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
+## 2026-12-25 — RESULT end-to-end run of scripts/replay.py, and the CI build [legion box session]
+- Fresh clone, make, `replay.py submit` on 35 rpm, theta 9: record 10.7 min, pack 7 min, replay 5 min; full record
+  deleted; results.json written. Against the graded run of the site: kLa_1T_10 +0.0 %, 25 +2.5 %, 50 -4.5 %, dtmix
+  0.0 % (another record, another binary; this site scatters by more than that between coupled releases).
+- The replay build did not compile with gcc 14 (CI). Fixed: the finer-scalar-grid path is -DREPLAY_PROLONG=1 and one
+  restriction() argument is cast. The four solver tests pass on a compute node with these warnings as errors.
+- A merge step that adds nothing must not touch the flux: the round trip *dt /dt changed oxygen by up to 4 % early in a
+  level-5 run (round-off, amplified by small interface fragments). Fixed; the capped run now equals the unmerged run.
+  The 40-site L8 results used the binary before this change.
+- Deleted after grading: replay_records/{mrg,q4,q4_pack,romall,romall_pack,e2e_rpm35_th9} (about 450 GB). Recipes:
+  drv_q4_allsites.py, drv_rom_allsites.py, drv_merge*.py.
+
 ## 2026-12-25 — RESULT at most 2 merged steps under a CFL limit, 40 sites [legion box session]
 - q4c_l8_*, grade_q4.py (k = 2c), stats_q4.py. All four values within 5 %: 24/40 against the mean of 5 other releases
   (one coupled run 25, raw replay 23, fixed 2 steps 23), 24/40 against the matched coupled run, 37/40 against the raw
