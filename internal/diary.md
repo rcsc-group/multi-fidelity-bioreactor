@@ -22,6 +22,20 @@ Where it stands (L8, 40 sites, within 5 % of the coupled run with the same relea
 - coupled solver against the mean of 5 other releases: about 25/40 (replay 23, whole-run POD 22).
 Not tested: theta 2, L9, L10. Nothing is production ready. Draft command scripts/replay.py is uncommitted.
 
+## 2026-12-25 — Literature, second pass (Elvis: three papers are too few) [legion box session]
+- Semantic Scholar without a key refused most requests. OpenAlex: 502 papers from citations of recurrence CFD (157) and
+  nine searches, screened by title and abstract. Open PDFs read in full: Du, Blocken, Pirker 2020
+  (10.1016/j.buildenv.2019.106604) and Shariatifar et al. 2026 (10.21203/rs.3.rs-11914036/v1, preprint, not reviewed).
+- Transport-based recurrence CFD: from the recorded run keep, for each cell, where its content comes from after one
+  recording interval (many solver steps). Replay shifts concentrations along these links; no transport equation is
+  solved. Du: LES 222 h -> 16 min, mean concentration correlation 0.975, fluctuations too low; one database serves several
+  source positions. Shariatifar: 200x, mixing-index error 0.004-0.048, worse when diffusion dominates.
+- Stated weak point: interpolation adds numerical diffusion; it can be compensated only up to the physical diffusivity.
+  Conservation needs a correction step. None of the papers read has a gas-liquid interface with mass transfer (kLa).
+- Not read (no open PDF): Pirker and Lichtenegger 2018 (10.1016/j.ces.2018.04.059), Lumetzberger et al. 2025
+  (10.1016/j.ces.2025.121624), Abbasi et al. 2019, vortex shedding (10.1016/j.compfluid.2019.104348), modal recurrence
+  2020 (10.1063/5.0010315), accuracy assessment 2026 (10.1016/j.cherd.2026.09.003).
+
 ## 2026-12-25 — RESULT merged steps and ROM-enhanced replay, one site (32.5 rpm, theta 7, L8) [legion box session]
 - grade_merge.py. Error against the coupled run of the same release, kLa_1T_10 / 25 / 50 / dtmix_0.50 (%), then wall
   time, core-h and largest CFL:
