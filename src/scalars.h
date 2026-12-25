@@ -29,8 +29,17 @@ static void mix_bulk_sums (double * b0, double * b1, double * b2)
 #if REPLAY_FLUX
 // A replay releases by time, not by event time: restore() marks an event at the restored t as done
 // without running it, and a replay that starts at the release (n_mix_cycles = 0) has exactly that t.
-static int tracer_done = 0;
+static int tracer_done = 0, tracer_cleared = 0;
 event tracer (i++) {
+  // params.replay_release = 1: the scalars of the start dump (released by the record run) are dropped at the
+  // first step, and released again at t_mix, as a fresh run does.
+  if (params.replay_release && !tracer_cleared) {
+    tracer_cleared = 1;
+    foreach()
+      for (scalar s in stracers)
+        s[] = 0.;
+    boundary (stracers);
+  }
   if (!tracer_done && t >= t_mix - REC_EPS*(1. + fabs (t))) {
   tracer_done = 1;
 #else
@@ -38,7 +47,7 @@ event tracer(t = t_mix){
 #endif
   // A continuation (restart_continue = 1) keeps the tracer of the previous segment: no new release.
   // An `if`, not an early `return`: a bare return in an event stops the time loop (pitfall "bare-return").
-  if (!params.restart_continue) {
+  if (!params.restart_continue || (REPLAY_FLUX && params.replay_release)) {
 
   double h_tr;
   h_tr = (M_PI*R_tr*R_tr);  // circle area = line area

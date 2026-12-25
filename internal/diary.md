@@ -24,6 +24,15 @@ Where it stands (L8, 40 sites, all four values within 5 % of the mean of 5 other
 Not tested: theta 2, L9, L10. At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
+## 2026-12-25 — RUNNING, pre-registered: four releases from one compressed record, 40 sites [legion box session]
+- Why: 5 % at every site is not measurable with one run. The average of 3 coupled releases agrees with the average of the
+  other 3 within 5 % (all four values) at only 29 of 40 sites; kLa_1T_50 has a standard error of the 6-run mean above
+  2.5 % at 13 sites. One coupled run against 5 others: 25.2; average of 2 against 4: 28.9.
+- drv_q5_releases.py: params.replay_release = 1 drops the dumped scalars and releases n_mix_cycles = 0..3 periods after
+  the start; the estimate is the mean of the four. Cost about 2.3 + 4 x 2.4 = 12 core-h per site (one coupled run 11.6).
+- Bar: (a) q5r0 equals the plain replay at the two check sites (every value within 0.1 %); (b) all four values of the
+  four-release mean within 5 % of the mean of the 5 other coupled releases at 28 sites or more (one replay: 24).
+
 ## 2026-12-25 — RESULT end-to-end run of scripts/replay.py, and the CI build [legion box session]
 - Fresh clone, make, `replay.py submit` on 35 rpm, theta 9: record 10.7 min, pack 7 min, replay 5 min; full record
   deleted; results.json written. Against the graded run of the site: kLa_1T_10 +0.0 %, 25 +2.5 %, 50 -4.5 %, dtmix
