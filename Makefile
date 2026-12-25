@@ -175,6 +175,21 @@ $(BUILD_DIR)/BioReactor-mpi-lean: $(SIM_SRC) $(SRC_HEADERS)
 	CC99='mpicc -std=c99 -D_XOPEN_SOURCE=700 -D_GNU_SOURCE=1' \
 	$(QCC) $(CFLAGS) -D_MPI=1 -DEXTRA_TRACERS=0 $< -o $@ -L$(BASILISK)/gl -lglutils -lfb_tiny -lm
 
+# Record/replay pair (scripts/replay.py): store the flux of a developed flow once, then solve only f, oxygen and
+# the tracer on it. See docs_site/how-to/replay-scalars.md.
+.PHONY: build-mpi-record build-mpi-replay
+build-mpi-record: $(BUILD_DIR)/BioReactor-mpi-record
+build-mpi-replay: $(BUILD_DIR)/BioReactor-mpi-replay
+
+$(BUILD_DIR)/BioReactor-mpi-record: FLUX_FLAG = -DRECORD_FLUX=1
+$(BUILD_DIR)/BioReactor-mpi-replay: FLUX_FLAG = -DREPLAY_FLUX=1
+$(BUILD_DIR)/BioReactor-mpi-record $(BUILD_DIR)/BioReactor-mpi-replay: $(SIM_SRC) $(SRC_HEADERS)
+	@mkdir -p $(BUILD_DIR)
+	if command -v mpicc >/dev/null 2>&1; then :; \
+	elif command -v module >/dev/null 2>&1; then module load openmpi; fi && \
+	CC99='mpicc -std=c99 -D_XOPEN_SOURCE=700 -D_GNU_SOURCE=1' \
+	$(QCC) $(CFLAGS) -D_MPI=1 -DEXTRA_TRACERS=0 $(FLUX_FLAG) $< -o $@ -L$(BASILISK)/gl -lglutils -lfb_tiny -lm
+
 # 3D binary: MPI, octree grid. Kim's Fig. A.18 compares 2D against 3D to
 # justify running the study in 2D, so reproducing that justification needs a
 # 3D build. The source needs no changes -- the embedded bag is a function of

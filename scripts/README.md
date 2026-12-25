@@ -50,7 +50,7 @@ The diary cites scripts by their path before the moves of 2026-11-13 and 2026-11
 | `hooks/` | Git pre-commit hook (`make hooks` installs it). |
 
 Each script's first docstring line says what it makes. Shared modules that other code imports most: `postprocess`, `figstyle`, `simulate`, `chain`,
-`replay_gate`, `hydro_dataset_v2`, `loop`, `dump_fields`, `cost_model`,
+`replay` (kLa and mixing time from a recorded flow), `replay_gate`, `hydro_dataset_v2`, `loop`, `dump_fields`, `cost_model`,
 `autoextend`, `chi_scale`, `fields`, `eca_hoekstra`, `periods`, `lagrangian_mix`.
 
 ## Archived scripts

@@ -30,6 +30,7 @@ Not tested: theta 2, L9, L10. Nothing is production ready. Draft command scripts
     replay k=4            -1.49 / -4.37 / -2.38 / +4.34    3.4 min  0.9  1.15
     POD 32 modes, k=1     -0.02 / -0.00 / +0.84 / +0.00   12.6 min  3.4  0.29
     POD 32 modes, k=4     -1.49 / -4.36 / -2.35 / +4.34    4.4 min  1.2  1.15
+    POD 128 modes, k=1    -0.01 / -0.01 / +0.82 / +0.00   14.1 min  3.8  0.29
     POD 128 modes, k=4    -1.49 / -4.36 / -2.37 / +4.34   10.0 min  2.7  1.15
   Coupled run 31.3 min, 8.35 core-h; record of 4 periods 1.0 core-h; POD of it 0.36 core-h.
 - The POD of the 4 converged periods changes no value by more than 0.02 % (32 modes per bin, 1.1 GB against 11 GB).
