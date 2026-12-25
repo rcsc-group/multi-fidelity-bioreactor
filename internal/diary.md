@@ -33,6 +33,13 @@ mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the av
 - Cost: 477 core-h in total, 11.9 per site (record, POD, four replays) against 11.6 for one coupled run. So at equal
   cost the four-release replay passes 3 sites more than one coupled run.
 
+## 2026-12-25 — Level 9, two faults found while submitting [legion box session]
+- fig9_l9_rpm37.5 has no checkpoint.phase: the record job was refused by the solver. Replaced by nf_l9 36.39 rpm, theta
+  6.45 (farthest labelled run from the other 11, same rule). replay.py now refuses such a source at submission.
+  (simulate._check_restart_forcing skips every run with rec_dir, record runs included.)
+- replay.py wrote *_prev keys next to labels that name the forcing, so every source made by the current solver would
+  have been refused. All earlier sources had the old label. Fixed (377a9a3); a solver test restarts from a fresh dump.
+
 ## 2026-12-25 — RUNNING, pre-registered: scripts/replay.py at level 9, 12 DFD-talk conditions [legion box session]
 - Elvis chose 12 conditions. drv_l9.py from a fresh clone (ac83354): space-filling over rpm 15-37.5 and theta 2-7 of the
   talk runs that reach C* = 0.25; one first (36.38 rpm, theta 2) to measure cost, memory and compatibility.
