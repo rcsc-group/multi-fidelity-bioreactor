@@ -2628,3 +2628,8 @@ draft rejected. Note: commit f657b81 skipped the diary hook (NOTEBOOK_OK) withou
 - grade_rom_modes.py (all 9 jobs completed). kLa_1T_50 error against the matched coupled run, 256 -> 512 modes: 25/5.5 +8.4 -> +23.9 %, 27.5/5.5 -9.0 -> +0.1 %, 32.5/4 +32.0 -> -9.3 % (35/9 earlier: +29 -> +27 %). Against the 6-release mean at 512 modes: +23 %, -0.5 %, -12 %.
 - kLa_1T_10, kLa_1T_25 and dtmix_0.50 are within 0.05 % at 512 modes at the three sites.
 - One of four failing sites is repaired. More modes is not a reliable fix for kLa_1T_50.
+
+## 2026-12-25 — RESULT kLa_1T_50 cannot be extrapolated from an early part of the oxygen curve [legion box session]
+- scripts/replay_gate_f3/extrap_periods.py on the coupled reference curves (lf2ref, no new runs): cut C*(t) at 0.35 / 0.40, extend by one or two decay factors per period, apply the same kLa estimator. Within 5 %: at most 4 of 40 sites; median error +15 to +43 %, all positive (the transfer rate falls as C* rises). Even a cut at 0.49 gives only 21 of 40.
+- Power: this uses the liquid-mean C* curve only. A DMD of the concentration FIELDS over periods has more information and is not tested.
+- Not tested yet (proposed to Elvis): the replay inherits the recorded time step, which at L8 and L9 is capillary-limited (2026-10 sigma test, top of this file). A replay that merges k recorded steps with the time-averaged flux would need k times fewer steps.
