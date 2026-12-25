@@ -46,7 +46,8 @@ MUTANTS = {
                                ["cont", "cold"], ["test_s10_restore_gives_back_the_dumped_fields", "test_s10_continuation_keeps_the_tracer"]),
     # the replay reads the flux one step late (and the solver's own step check is off, as it once was)
     "replay_off_by_one": Mutant([
-        ("replay.h", "    if (rec_pass == 0 && ((nsub == 1 && hi != iter)", "    if (0 && rec_pass == 0 && ((nsub == 1 && hi != iter)"),
+        ("replay.h", "    if (rec_pass == 0 && ((nsub == 1 && hi != iter && params.replay_merge <= 1)",
+                     "    if (0 && rec_pass == 0 && ((nsub == 1 && hi != iter && params.replay_merge <= 1)"),
         ("replay.h", "    double * buf = (double *) malloc (hn*REC_NPC*sizeof(double));",
          "    static int mutant_skipped = 0;\n"
          "    if (!mutant_skipped) {\n"
