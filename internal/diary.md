@@ -2623,3 +2623,8 @@ draft rejected. Note: commit f657b81 skipped the diary hook (NOTEBOOK_OK) withou
 - Fails (all kLa_1T_50): 35/9 (ROM 162, releases 125 to 186, matched 125; 512 modes gives the same), 32.5/4 (+28 % against the mean), 25/5.5 (+8 %), 27.5/5.5 (-10 %). The last three lie outside the release range; 512 modes submitted.
 - Cost, 39 sites: record 746, pack 797, replay 438 core-h, together 1981 against 452 core-h for the coupled runs. The ROM saves storage (about 8 GB per site against 149 GB for a 60-period record), not compute.
 - Full records deleted by the pack jobs. Kept: replay_records/romall_pack (344 GB, the ROM of the 40 sites).
+
+## 2026-12-25 — RESULT ROM with 512 modes at the other three failing sites: kLa_1T_50 is not converged in the mode count [legion box session]
+- grade_rom_modes.py (all 9 jobs completed). kLa_1T_50 error against the matched coupled run, 256 -> 512 modes: 25/5.5 +8.4 -> +23.9 %, 27.5/5.5 -9.0 -> +0.1 %, 32.5/4 +32.0 -> -9.3 % (35/9 earlier: +29 -> +27 %). Against the 6-release mean at 512 modes: +23 %, -0.5 %, -12 %.
+- kLa_1T_10, kLa_1T_25 and dtmix_0.50 are within 0.05 % at 512 modes at the three sites.
+- One of four failing sites is repaired. More modes is not a reliable fix for kLa_1T_50.
