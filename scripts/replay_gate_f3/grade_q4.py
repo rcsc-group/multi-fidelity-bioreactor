@@ -26,8 +26,9 @@ def main() -> None:
                 run = rg.run_dir(name)
                 params = json.loads((run / "params.json").read_text())
                 t = pp._compute_c_star(run)[0]
-                if t[-1] < params["t_end"] - 0.5 * pp._t_scales(params)[1]:
-                    print(name, f"stopped at t={t[-1]:.4g} of {params['t_end']:.4g}")
+                end = params["t_checkpoint"] + params["t_end"]          # the series is in absolute time
+                if t[-1] < end - 0.5 * pp._t_scales(params)[1]:
+                    print(name, f"stopped at t={t[-1]:.4g} of {end:.4g}")
                     continue
                 row.update(g.qois(run), ok=1)
             except (FileNotFoundError, ValueError, IndexError) as e:
