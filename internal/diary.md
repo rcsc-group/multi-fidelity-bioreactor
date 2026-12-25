@@ -22,14 +22,16 @@ Where it stands (L8, 40 sites, within 5 % of the coupled run with the same relea
 - coupled solver against the mean of 5 other releases: about 25/40 (replay 23, whole-run POD 22).
 Not tested: theta 2, L9, L10. Nothing is production ready. Draft command scripts/replay.py is uncommitted.
 
-## 2026-12-25 — RUNNING, pre-registered: extrapolate the oxygen FIELD over periods (32.5 rpm, theta 7, L8) [legion box session]
-- Why before cell-to-cell links: oxygen diffuses at 1.9e-9 m2/s, a cell Peclet number near 5e4 at L8, so numerical
-  mixing sets kLa (and kLa halves per level, T10 2026-10). Links would replace the solver's mixing with another one.
-  Skipping periods keeps it. The minmod limiter makes the map only approximately linear.
-- Replay of the 4-period record with f, cs, oxy written once per period (job 11351150, drv_fields.py, run fld_*).
-  dmd_fields.py: fit the 4-period map from the first M periods, predict the rest.
-- Criterion: the oxygen transfer rate at C* = 0.5 within 5 % of the replayed value with M <= 24 (the site needs about
-  47 periods). Power: one site; it can reject, not generalise. Rate from period samples, not the kLa_1T fit.
+## 2026-12-25 — RESULT the oxygen field cannot be extrapolated from a part of the run [legion box session]
+- dmd_fields.py on fld_l8_rpm32.5_th7 (64 periods; C* = 0.5 at period 48). Pre-registered bar (rate at 0.5 within 5 %
+  with M <= 24): FAIL, C* = 0.5 is not even reached in most fits. Diagnostic: -0.7 % with M = 48, -15 to -61 % with 32.
+
+## 2026-12-25 — RUNNING, pre-registered: ROM-enhanced replay with merged steps at all 40 L8 sites [legion box session]
+- drv_q4_allsites.py: record 4 periods, POD (32 phase bins, 32 modes), looped replays with k = 2 and 4 (q4k2_*, q4k4_*).
+  32.5/7 exists already and is skipped. k = 1 reference: replay_loop_allsites_l8_k4.csv (no new runs).
+- Bar (Elvis: as good as one coupled run): all four values within 5 % of the mean of the 5 other releases at no fewer
+  sites than one coupled run (about 25 of 40) minus 2; k = 1 replay scores 23. Also report: matched coupled run, and
+  the change against k = 1. Cost about 200 core-h.
 
 ## 2026-12-25 — Literature, second pass (Elvis: three papers are too few) [legion box session]
 - Semantic Scholar without a key refused most requests. OpenAlex: 502 papers from citations of recurrence CFD (157) and
