@@ -57,7 +57,7 @@ def main() -> None:
     for rpm, theta, src, cycles in sites[arg.get("--skip", 0):arg.get("--first", N_SITES)]:
         name = f"l9rep_rpm{rpm:g}_th{theta:g}"
         info = rp.submit(src, name, cycles=cycles, ntasks=NTASKS, walltime="24:00:00", exclude=EXCLUDE,
-                         dry="--dry" in sys.argv)
+                         pack_mem="120G", dry="--dry" in sys.argv)
         print(json.dumps({"rpm": rpm, "theta": theta, "source": str(src), **info}), flush=True)
 
 
