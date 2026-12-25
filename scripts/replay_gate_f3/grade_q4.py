@@ -18,8 +18,8 @@ OVERRIDE = {(32.5, 7.0, 2): "mrg2_l8_rpm32.5_th7", (32.5, 7.0, 4): "mrgrom32_4_l
 def main() -> None:
     rows = []
     for rpm, theta in lf.conditions():
-        for k in (2, 4):
-            name = OVERRIDE.get((rpm, theta, k), f"q4k{k}_l8_rpm{rpm:g}_th{theta:g}")
+        for k in (2, 4, "2c"):
+            name = OVERRIDE.get((rpm, theta, k), f"{'q4c' if k == '2c' else f'q4k{k}'}_l8_rpm{rpm:g}_th{theta:g}")
             row = {"rpm": rpm, "theta": theta, "k": k, "ok": 0, **{q: "" for q in g.QOIS}}
             rows.append(row)
             try:
@@ -36,8 +36,8 @@ def main() -> None:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
-    for k in (2, 4):
-        print(f"k={k}: {sum(r['ok'] for r in rows if r['k'] == k)} of {len(rows) // 2} runs complete")
+    for k in (2, 4, "2c"):
+        print(f"k={k}: {sum(r['ok'] for r in rows if r['k'] == k)} of {len(rows) // 3} runs complete")
 
 
 if __name__ == "__main__":

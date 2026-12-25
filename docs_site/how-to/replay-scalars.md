@@ -30,13 +30,13 @@ plus 5). If the source run has no such curve, give `--cycles N`.
 
 ## When it saves compute
 
-Measured at level 8, mean over 38 operating conditions (15 to 37.5 rpm; 4, 5.5, 7 and 9 degrees), core-hours per
-condition, with a fixed merge of 2 steps:
+Measured at level 8, mean over 40 operating conditions (15 to 37.5 rpm; 4, 5.5, 7 and 9 degrees), core-hours per
+condition:
 
 | Start | Coupled run | Record + pack + replay | Gain |
 |---|---|---|---|
-| developed flow exists | 11.6 | 4.3 | 2.7x |
-| fluid at rest (80 periods of flow development first) | about 32 | about 24 | 1.3x |
+| developed flow exists | 11.6 | 4.6 | 2.5x |
+| fluid at rest (80 periods of flow development first) | about 32 | about 25 | 1.3x |
 
 The second row is an estimate from the cost of a 230-period run.
 
@@ -44,9 +44,11 @@ The second row is an estimate from the cost of a 230-period run.
 
 The coupled solver itself does not repeat to 5 % when the release moves by a few periods, most of all for kLa at
 C* = 0.50. So the reference is the mean of five other coupled releases. Sites with all four values within 5 % of it,
-of 40: 23 for this method (fixed merge of 2), 25 for one coupled run.
+of 40: 24 for this method, 25 for one coupled run.
 
-With `--merge 4` only 12 sites pass and some runs blow up. Keep the default.
+Without the CFL limit, a merge of 4 steps passes only 12 sites and some runs blow up. Keep the default merge of 2.
+At the fastest conditions the solver can still warn that the VOF CFL number is above 0.5: those are recorded time
+steps that were above it in the coupled run.
 
 Not tested: 2 degrees of rocking, and levels 9 and 10.
 

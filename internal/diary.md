@@ -13,14 +13,25 @@ dtmix_0.50, over 15 to 37.5 rpm and 2 to 7 degrees. Accuracy bar (Elvis, 2026-12
 Words used here:
 - replay: solve only f, oxygen and tracer on recorded face fluxes. Looped replay: K recorded periods, repeated, f reset
   at each restart (`-DREPLAY_RESET_F=1`).
+- ROM-enhanced replay (the idea Elvis means, and the product): POD of 4 converged periods, looped, at most 2 recorded
+  steps merged under params.replay_cfl = 0.5. `scripts/replay.py`: record, pack, replay.
 - whole-run POD: POD of the record of EVERY period, played once. It compresses a finished run.
-- ROM-enhanced replay (the idea Elvis means): POD of K converged periods, looped. Not yet tested over many sites.
 
-Where it stands (L8, 40 sites, within 5 % of the coupled run with the same release, all four values):
-- looped replay K = 4: 24/40, 2.1x cheaper than the coupled run from a developed flow (about 1.2x from fluid at rest).
-- whole-run POD, 256 modes: 35/40, about 4x MORE core-h than the coupled run.
-- coupled solver against the mean of 5 other releases: about 25/40 (replay 23, whole-run POD 22).
-Not tested: theta 2, L9, L10. Nothing is production ready. Draft command scripts/replay.py is uncommitted.
+Where it stands (L8, 40 sites, all four values within 5 % of the mean of 5 other coupled releases):
+- one coupled run: 25/40. ROM-enhanced replay: 24/40. Raw replay, no merging: 23/40.
+- Cost from a developed flow: 4.6 core-h against 11.6 (2.5x). From fluid at rest about 1.3x (estimate).
+- whole-run POD, 256 modes: 22/40 (35/40 against the matched run), about 4x MORE core-h than the coupled run.
+Not tested: theta 2, L9, L10. The misses are in the sites where the coupled solver does not repeat to 5 % either.
+
+## 2026-12-25 — RESULT at most 2 merged steps under a CFL limit, 40 sites [legion box session]
+- q4c_l8_*, grade_q4.py (k = 2c), stats_q4.py. All four values within 5 %: 24/40 against the mean of 5 other releases
+  (one coupled run 25, raw replay 23, fixed 2 steps 23), 24/40 against the matched coupled run, 37/40 against the raw
+  replay (fixed 2 steps: 34). 40 of 40 runs complete. Per value against the mean: kLa_1T_10 33/39, kLa_1T_25 30/40,
+  kLa_1T_50 32/40, dtmix_0.50 36/40.
+- Against the pre-registered bar: met. The solver still warns at some fast sites (CFL number up to 0.60): at 35/9,
+  37.5/9 and 37.5/7 all those steps are single recorded steps, above 0.5 already in the coupled run. There the limit
+  leaves almost no step to merge.
+- Replay 2.39 core-h per site (mean of 40); with record 1.68 and POD 0.56: 4.6 against 11.6.
 
 ## 2026-12-25 — RUNNING, pre-registered: at most 2 merged steps under a CFL limit, 40 sites [legion box session]
 - params.replay_cfl = 0.5: a merged step stops before |uf| dt/Delta on a full cell passes 0.5 (the bound of vof.h).
@@ -30,8 +41,7 @@ Not tested: theta 2, L9, L10. Nothing is production ready. Draft command scripts
 
 ## 2026-12-25 — RESULT ROM-enhanced replay at 40 sites, fixed 2 and 4 merged steps [legion box session]
 - drv_q4_allsites.py, grade_q4.py, stats_q4.py; values in experiments/multifidelity/replay_q4_allsites_l8.csv.
-  25 rpm, 5.5 deg is missing (node2336 cancelled its jobs; resubmitted), so it counts as a fail below. 30/5.5 was rerun
-  by mistake in its place.
+  25 rpm, 5.5 deg ran later (node2336 cancelled its jobs); 30/5.5 was rerun by mistake first.
 - Sites with all four values within 5 % (of 40):
                                    mean of 5 other releases   matched coupled run   replay k=1
     coupled, one run                          25                      -                  -
