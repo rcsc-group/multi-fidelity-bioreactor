@@ -56,7 +56,8 @@ def main() -> None:
         params = json.loads((source / "params.json").read_text())
         dump = source / "checkpoint.dump"
         rid = f"l9cpl_rpm{rpm:g}_th{theta:g}"
-        p = rp.record_params(params, rid, rp.checkpoint_time(dump), Path("."), 1, binary, rp.checkpoint_label(source))
+        # No label argument: these sources have time-only labels, so the *_prev keys it adds are the right ones.
+        p = rp.record_params(params, rid, rp.checkpoint_time(dump), Path("."), 1, binary)
         del p["n_rec_periods"], p["rec_dir"]
         p["t_end"] = round((RELEASE + cycles) * pp._t_scales(params)[1], 6)
         job = "" if dry else submit_slurm(
