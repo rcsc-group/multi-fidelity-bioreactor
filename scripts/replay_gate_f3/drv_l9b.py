@@ -1,6 +1,6 @@
 """Two follow-ups of the level-9 test (drv_l9.py), at its conditions that fail on kLa_1T_25.
 
-k16: scripts/replay.py at 37.5 rpm, theta 4.55 with 16 recorded periods (not 4) and 128 modes per phase bin (not 32),
+k16: scripts/replay.py at one of the failing conditions (default 37.5 rpm, theta 4.55; --at RPM THETA) with 16 recorded periods (not 4) and 128 modes per phase bin (not 32),
      the same ratio of modes to snapshots per bin.
 coupled: at each of the four failing conditions, the coupled run that matches the replay: the same source checkpoint,
      the same release (1 period after it) and the same length, no record. Run ids l9cpl_*.
@@ -44,8 +44,10 @@ def main() -> None:
     dry = "--dry" in sys.argv
     if sys.argv[2] == "k16":
         rp.MODES = 128
-        source, cycles = src[FAILED[0]]
-        info = rp.submit(source, "l9k16_rpm37.5_th4.55", periods=16, cycles=cycles, ntasks=NTASKS,
+        k = sys.argv.index("--at") + 1 if "--at" in sys.argv else 0
+        rpm, theta = (float(sys.argv[k]), float(sys.argv[k + 1])) if k else FAILED[0]
+        source, cycles = src[(rpm, theta)]
+        info = rp.submit(source, f"l9k16_rpm{rpm:g}_th{theta:g}", periods=16, cycles=cycles, ntasks=NTASKS,
                          walltime=WALLTIME, exclude=EXCLUDE, pack_mem="120G", dry=dry)
         print(json.dumps(info), flush=True)
         return

@@ -28,6 +28,13 @@ answer itself moves with the release time (kLa_1T_25: 9 to 49 % against the talk
 The other 8 conditions have no matched run. Cost 48 core-h per condition against 146. Not tested: L10. At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
+## 2026-12-26 — RUNNING, pre-registered: 16-period loop at 36.38 rpm, theta 2 [legion box session]
+- Elvis chose it. drv_l9b.py k16 --at 36.38 2 (128 modes per bin). The 4-period replay agrees with the matched coupled
+  run over periods 0-8 and drifts after that.
+- Bar: kLa_1T_25 within 5 % of the matched coupled run, and the rate over periods 20-40 within 10 %. A pass says the
+  loop was too short at this condition; a fail says the cause is elsewhere (flux compression, merging, or the loop
+  itself at any length tried).
+
 ## 2026-12-26 — RESULT follow-ups: at level 9 the large errors were mostly the release time [legion box session]
 - grade_l9b.py; values in experiments/multifidelity/replay_l9_followup.csv. All 7 jobs completed.
 - Matched coupled run against the talk run, kLa_1T_25: -49 % (37.5/4.55), +9 (36.38/2), +12 (28.84/2.38), -10
