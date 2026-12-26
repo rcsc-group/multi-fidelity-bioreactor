@@ -28,6 +28,13 @@ answer itself moves with the release time (kLa_1T_25: 9 to 49 % against the talk
 The other 8 conditions have no matched run. Cost 48 core-h per condition against 146. Not tested: L10. At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
+## 2026-12-26 — RUNNING, pre-registered: level-8 diagnosis at 36.38 rpm, theta 2 [legion box session]
+- Level 8, inside the approved L8 line. drv_l8_th2.py from bo1_l8_rpm36.38_th2.00: matched coupled run, replay as it
+  is (k4), replay without the reset of f at the loop restart (nr), 16-period replay (k16). 42 periods each.
+- Question 1: does the level-9 error occur at level 8? Yes if k4 differs from coupled by more than 5 % in kLa_1T_25
+  or more than 10 % in the rate over periods 20-40. If no, level 8 cannot diagnose it.
+- Question 2 (only if yes): is it the reset? Yes if nr is within 5 % and 10 % of coupled.
+
 ## 2026-12-26 — RESULT 16-period loop at 36.38 rpm, theta 2: bar NOT met [legion box session]
 - Elvis chose it. drv_l9b.py k16 --at 36.38 2 (128 modes per bin), jobs 11399188-90; grade_l9b.py in job 11414302;
   values in experiments/multifidelity/replay_l9_followup.csv.
