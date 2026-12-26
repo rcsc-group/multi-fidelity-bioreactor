@@ -28,6 +28,11 @@ answer itself moves with the release time (kLa_1T_25: 9 to 49 % against the talk
 The other 8 conditions have no matched run. Cost 48 core-h per condition against 146. Not tested: L10. At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
+## 2026-12-26 — RUNNING, pre-registered: replay without the reset of f, level 9, 36.38 rpm, theta 2 [legion box session]
+- Elvis chose it. drv_l9nr.py: the 4-period record kept from the level-9 test, replay binary -DREPLAY_RESET_F=0.
+- Within 5 % of the matched coupled run in kLa_1T_25 and 10 % in the rate over periods 20-40: the reset is the cause.
+  Otherwise the reset is not the whole cause (the exact repetition of the flow remains).
+
 ## 2026-12-26 — RESULT level-8 diagnosis at 36.38 rpm, theta 2: level 8 does not show the error [legion box session]
 - grade_l8d.py (job 11415151); values in experiments/multifidelity/replay_l8d_th2.csv. All runs reached t_end.
 - Against the matched coupled run, all four values: replay as it is within 3.0 % (rate over periods 20-40 -3.8 %),
