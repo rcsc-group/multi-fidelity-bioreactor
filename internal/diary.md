@@ -21,12 +21,28 @@ Where it stands (L8, 40 sites, all four values within 5 % of the mean of 5 other
 - one coupled run: 25/40. ROM-enhanced replay: 24/40. Raw replay, no merging: 23/40.
 - Cost from a developed flow: 4.6 core-h against 11.6 (2.5x). From fluid at rest about 1.3x (estimate).
 - whole-run POD, 256 modes: 22/40 (35/40 against the matched run), about 4x MORE core-h than the coupled run.
-L9, 12 DFD-talk conditions (2026-12-26): NOT production ready. kLa_1T_10 8/12, kLa_1T_25 7/11 (bar 8: failed),
-dtmix_0.50 4/6, against one talk run each; no talk run of the 12 reaches C* = 0.5. Cost 48 core-h per condition
-against 146 (mean coupled talk run, developed flow on both sides). Not tested: L10. At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
+L9, 12 DFD-talk conditions (2026-12-26): against one talk run each the pre-registered bar FAILS (kLa_1T_25 7/11).
+Against MATCHED coupled runs (same checkpoint and release time; only the 4 worst conditions): kLa_1T_10 4/4 within
+1.1 %, kLa_1T_25 3/4 within 1.2 %, dtmix_0.50 2/2 within 0.5 %; 36.38 rpm, theta 2 is wrong by -26 %. The coupled
+answer itself moves with the release time (kLa_1T_25: 9 to 49 % against the talk runs). kLa_1T_50 untested at L9.
+The other 8 conditions have no matched run. Cost 48 core-h per condition against 146. Not tested: L10. At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
-## 2026-12-26 — RUNNING, pre-registered: two follow-ups of the level-9 failure [legion box session]
+## 2026-12-26 — RESULT follow-ups: at level 9 the large errors were mostly the release time [legion box session]
+- grade_l9b.py; values in experiments/multifidelity/replay_l9_followup.csv. All 7 jobs completed.
+- Matched coupled run against the talk run, kLa_1T_25: -49 % (37.5/4.55), +9 (36.38/2), +12 (28.84/2.38), -10
+  (36.39/6.45). kLa_1T_10: -6.5, +10.6, +0.7, -0.2. Question (a): two coupled releases do NOT agree within 5 % there.
+  The builds differ too (talk: lean-2ef5b07-xlevel; matched: current source); not separated. The commits between are
+  refactors gated on bit equality, so the release time is the likely cause (inference).
+- 4-period replay against its matched run, kLa_1T_25: -1.2, -26.3, -1.0, -1.1 %. Bar (b), 3 of 4: met, exactly 3.
+- k16 (37.5/4.55): kLa_1T_25 -3.0 %, rate over periods 20-40 -0.1 %. Passes its bar, but the 4-period loop passes too
+  (-1.2 %, +1.2 %). The coupled run's rate falls as the replay's does. The transport-barrier candidate is REJECTED:
+  the short loop is not the cause at 37.5/4.55.
+- 36.38/2 is a true replay error: coupled rate levels at 0.0066 per period, replay drifts down to 0.0052. Cause not
+  known. L8 never tested theta 2.
+- Consequence outside the replay: kLa_1T_25 of the talk runs depends on the release time, by 49 % at 37.5/4.55.
+
+## 2026-12-26 — PRE-REGISTRATION (result above): two follow-ups of the level-9 failure [legion box session]
 - Elvis chose both. drv_l9b.py. The level-9 result below stays as it is (its reference was fixed before).
 - k16: 37.5 rpm, theta 4.55, 16 recorded periods and 128 modes per bin. Question: does the short loop cause the fall of
   the rate after 20 periods? Bar: kLa_1T_25 within 5 % of the matched coupled run, and the mean rate over periods 20-40

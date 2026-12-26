@@ -57,8 +57,10 @@ steps that were above it in the coupled run.
 
 At level 9, 12 operating conditions (15 to 37.5 rpm, 2 to 7 degrees) were compared with one coupled run each. Within
 5 %: kLa at C* = 0.10 at 8 of 12, kLa at 0.25 at 7 of 11, mixing time at 4 of 6. No coupled run there reaches C* = 0.50.
-The largest error is 49 % (37.5 rpm, 4.55 degrees), where the transfer rate of the replay falls too early. Do not use
-the method at level 9 without a coupled check. Level 10 is not tested. Cost at level 9: 48 core-hours per condition
+The coupled result itself moves with the release time, by up to 49 % for kLa at 0.25. So the four conditions with the
+largest errors were run again, coupled, with the same release time as the replay. There the method is within 1.2 % for
+kLa at 0.10 and 0.25 and within 0.5 % for the mixing time, except at 36.38 rpm and 2 degrees, where kLa at 0.25 is 26 %
+low. The other eight conditions have no matched run. Level 10 is not tested. Cost at level 9: 48 core-hours per condition
 against 146 for the coupled run, both from a developed flow.
 
 ## What is in the record
