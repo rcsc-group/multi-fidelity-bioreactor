@@ -28,6 +28,11 @@ answer itself moves with the release time (kLa_1T_25: 9 to 49 % against the talk
 The other 8 conditions have no matched run. Cost 48 core-h per condition against 146. Not tested: L10. At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
+## 2026-12-26 — RUNNING, pre-registered: matched coupled runs at the two unchecked failures [legion box session]
+- Elvis chose it: check these two, then write the valid range into the docs (coupled required at 2 degrees).
+- drv_l9b.py coupled --at at 17.02 rpm, theta 4.8 and 29.4 rpm, theta 5.8.
+- Bar: the 4-period replay within 5 % of its matched coupled run in kLa_1T_10, kLa_1T_25 and dtmix_0.50 at both.
+
 ## 2026-12-26 — RESULT no reset of f, and periodicity of the flow, at 36.38 rpm, theta 2 [legion box session]
 - Replay without the reset (job 11415337, grade_l9b.py in job 11415934): against the matched coupled run kLa_1T_25
   -21.6 % (with reset -26.3), rate over periods 20-40 -13.6 % (-16.7). Bar not met: the reset is not the cause.

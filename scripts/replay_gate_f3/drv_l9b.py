@@ -3,7 +3,8 @@
 k16: scripts/replay.py at one of the failing conditions (default 37.5 rpm, theta 4.55; --at RPM THETA) with 16 recorded periods (not 4) and 128 modes per phase bin (not 32),
      the same ratio of modes to snapshots per bin.
 coupled: at each of the four failing conditions, the coupled run that matches the replay: the same source checkpoint,
-     the same release (1 period after it) and the same length, no record. Run ids l9cpl_*.
+     the same release (1 period after it) and the same length, no record. Run ids l9cpl_*. --at RPM THETA runs one
+other condition of the level-9 test.
 Usage: drv_l9b.py L9_LOG k16|coupled --main MAIN_CHECKOUT [--binary COUPLED_MPI_BINARY] [--after JOBID] [--dry]
        (run in the checkout whose scripts/replay.py made the level-9 replays; L9_LOG is the output of drv_l9.py)
 """
@@ -53,7 +54,8 @@ def main() -> None:
         return
     binary = Path(sys.argv[sys.argv.index("--binary") + 1])
     after = sys.argv[sys.argv.index("--after") + 1] if "--after" in sys.argv else None
-    for rpm, theta in FAILED:
+    k = sys.argv.index("--at") + 1 if "--at" in sys.argv else 0
+    for rpm, theta in [(float(sys.argv[k]), float(sys.argv[k + 1]))] if k else FAILED:
         source, cycles = src[(rpm, theta)]
         params = json.loads((source / "params.json").read_text())
         dump = source / "checkpoint.dump"

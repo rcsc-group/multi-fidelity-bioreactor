@@ -17,6 +17,7 @@ from scripts import postprocess as pp  # noqa: E402
 import grade_loop_allsites as g  # noqa: E402
 
 FAILED = [(37.5, 4.55), (36.38, 2.0), (28.84, 2.38), (36.39, 6.45)]
+MATCHED = FAILED + [(17.02, 4.8), (29.4, 5.8)]     # the last two fail kLa_1T_10 against their talk runs
 
 
 def measure(run: Path, finite_end: bool) -> dict:
@@ -35,7 +36,7 @@ def main() -> None:
     with open(sys.argv[1]) as f:
         talk = {(float(r["rpm"]), float(r["theta"])): r["source"] for r in csv.DictReader(f)}
     rows = []
-    for rpm, theta in FAILED:
+    for rpm, theta in MATCHED:
         tag = f"rpm{rpm:g}_th{theta:g}"
         arms = [("talk", main_runs / talk[(rpm, theta)], False), ("coupled", runs / f"l9cpl_{tag}", True),
                 ("replay4", runs / f"l9rep_{tag}_replay", True)]
@@ -56,7 +57,7 @@ def main() -> None:
         print(f"{r['rpm']:g}/{r['theta']:g} " + " ".join(f"{r[k]:12.5g}" for k in keys) + f"  {r['ok']} {r['run']}")
     for a, b in (("coupled", "talk"), ("replay4", "coupled"), ("replay16", "coupled"), ("noreset", "coupled")):
         print(f"\n{a} against {b}, error %")
-        for rpm, theta in FAILED:
+        for rpm, theta in MATCHED:
             if (rpm, theta, a) in by:
                 print(f"{rpm:g}/{theta:g} " + " ".join(
                     f"{k}={100 * (by[rpm, theta, a][k] / by[rpm, theta, b][k] - 1):+.1f}" for k in keys))
