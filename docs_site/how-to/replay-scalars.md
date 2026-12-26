@@ -55,7 +55,11 @@ Without the CFL limit, a merge of 4 steps passes only 12 sites and some runs blo
 At the fastest conditions the solver can still warn that the VOF CFL number is above 0.5: those are recorded time
 steps that were above it in the coupled run.
 
-Not tested: 2 degrees of rocking, and levels 9 and 10.
+At level 9, 12 operating conditions (15 to 37.5 rpm, 2 to 7 degrees) were compared with one coupled run each. Within
+5 %: kLa at C* = 0.10 at 8 of 12, kLa at 0.25 at 7 of 11, mixing time at 4 of 6. No coupled run there reaches C* = 0.50.
+The largest error is 49 % (37.5 rpm, 4.55 degrees), where the transfer rate of the replay falls too early. Do not use
+the method at level 9 without a coupled check. Level 10 is not tested. Cost at level 9: 48 core-hours per condition
+against 146 for the coupled run, both from a developed flow.
 
 ## What is in the record
 

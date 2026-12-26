@@ -21,8 +21,23 @@ Where it stands (L8, 40 sites, all four values within 5 % of the mean of 5 other
 - one coupled run: 25/40. ROM-enhanced replay: 24/40. Raw replay, no merging: 23/40.
 - Cost from a developed flow: 4.6 core-h against 11.6 (2.5x). From fluid at rest about 1.3x (estimate).
 - whole-run POD, 256 modes: 22/40 (35/40 against the matched run), about 4x MORE core-h than the coupled run.
-Not tested: theta 2, L9, L10. At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
+L9, 12 DFD-talk conditions (2026-12-26): NOT production ready. kLa_1T_10 8/12, kLa_1T_25 7/11 (bar 8: failed),
+dtmix_0.50 4/6, against one talk run each; no talk run of the 12 reaches C* = 0.5. Cost 48 core-h per condition
+against 146 (mean coupled talk run, developed flow on both sides). Not tested: L10. At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
+
+## 2026-12-26 — RESULT scripts/replay.py at level 9, 12 DFD-talk conditions: bar NOT met [legion box session]
+- grade_l9.py, diag_l9.py; values in experiments/multifidelity/replay_l9_talk.csv. 12 of 12 replays complete.
+- Against the talk run, within 5 %: kLa_1T_10 8 of 12 (bar 8: met), kLa_1T_25 7 of 11 (bar 8: FAILED), dtmix_0.50
+  4 of 6 (bar 3.4: met), kLa_1T_50 0 references. All available values within 5 % at 6 of 12 conditions.
+- Median |error| 4.7 % (10), 4.2 % (25), 2.9 % (dtmix); largest 10.1, 49.2 (37.5 rpm, theta 4.55), 19.0 %.
+- The rate per period, -d ln(1 - C*), follows the coupled curve at 11 conditions. At 37.5/4.55 it falls after 20
+  periods (0.008 to 0.004 per period); the coupled rate falls after 25 periods (0.009 to 0.0055). Liquid volume is
+  constant in both. Cause not known. Candidate (not tested): a 4-period loop keeps transport barriers that the real
+  flow breaks.
+- The reference is one coupled run released about 20 to 40 periods before the replay, so a part of each error is the
+  release. L8 yardstick (pairs of coupled releases): 85 % and 81 % within 5 %; the replay has 67 % and 64 %.
+- Cost per condition, 12-condition mean: record 16, POD 11, replay 21, sum 48 core-h; the coupled talk segment 146.
 
 ## 2026-12-25 — RESULT four releases from one compressed record, 40 sites [legion box session]
 - grade_q5.py, stats_q5.py; values in experiments/multifidelity/replay_q5_releases_l8.csv. 162 of 162 runs complete.
@@ -40,7 +55,7 @@ mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the av
 - replay.py wrote *_prev keys next to labels that name the forcing, so every source made by the current solver would
   have been refused. All earlier sources had the old label. Fixed (377a9a3); a solver test restarts from a fresh dump.
 
-## 2026-12-25 — RUNNING, pre-registered: scripts/replay.py at level 9, 12 DFD-talk conditions [legion box session]
+## 2026-12-25 — PRE-REGISTRATION (result: 2026-12-26): scripts/replay.py at level 9, 12 DFD-talk conditions [legion box session]
 - Elvis chose 12 conditions. drv_l9.py from a fresh clone (ac83354): space-filling over rpm 15-37.5 and theta 2-7 of the
   talk runs that reach C* = 0.25; one first (36.38 rpm, theta 2) to measure cost, memory and compatibility.
 - Reference: the talk run itself (one coupled release, another release time than the replay). Yardstick: two coupled L8
