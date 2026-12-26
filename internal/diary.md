@@ -26,6 +26,15 @@ dtmix_0.50 4/6, against one talk run each; no talk run of the 12 reaches C* = 0.
 against 146 (mean coupled talk run, developed flow on both sides). Not tested: L10. At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
+## 2026-12-26 — RUNNING, pre-registered: two follow-ups of the level-9 failure [legion box session]
+- Elvis chose both. drv_l9b.py. The level-9 result below stays as it is (its reference was fixed before).
+- k16: 37.5 rpm, theta 4.55, 16 recorded periods and 128 modes per bin. Question: does the short loop cause the fall of
+  the rate after 20 periods? Bar: kLa_1T_25 within 5 % of the matched coupled run, and the mean rate over periods 20-40
+  after release within 10 % of it.
+- coupled: matched coupled runs (same checkpoint, release and length as the replay, current source) at 37.5/4.55,
+  36.38/2, 28.84/2.38, 36.39/6.45. Two questions: (a) do two coupled releases (matched and talk run) agree within 5 % in
+  kLa_1T_10 and kLa_1T_25 there? (b) the 4-period replay against its matched run: bar kLa_1T_25 within 5 % at 3 of 4.
+
 ## 2026-12-26 — RESULT scripts/replay.py at level 9, 12 DFD-talk conditions: bar NOT met [legion box session]
 - grade_l9.py, diag_l9.py; values in experiments/multifidelity/replay_l9_talk.csv. 12 of 12 replays complete.
 - Against the talk run, within 5 %: kLa_1T_10 8 of 12 (bar 8: met), kLa_1T_25 7 of 11 (bar 8: FAILED), dtmix_0.50
