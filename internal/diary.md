@@ -23,15 +23,20 @@ Where it stands (L8, 40 sites, all four values within 5 % of the mean of 5 other
 - whole-run POD, 256 modes: 22/40 (35/40 against the matched run), about 4x MORE core-h than the coupled run.
 L9, 12 DFD-talk conditions (2026-12-26): against one talk run each the pre-registered bar FAILS (kLa_1T_25 7/11).
 Against MATCHED coupled runs (same checkpoint and release time; only the 4 worst conditions): kLa_1T_10 4/4 within
-1.1 %, kLa_1T_25 3/4 within 1.2 %, dtmix_0.50 2/2 within 0.5 %; 36.38 rpm, theta 2 is wrong by -26 % (-21 % with a 16-period loop). The coupled
+1.1 %, kLa_1T_25 3/4 within 1.2 %, dtmix_0.50 2/2 within 0.5 %; 36.38 rpm, theta 2 is wrong by -26 % (-21 % with a 16-period loop, -22 % without the reset of f; cause not known). The coupled
 answer itself moves with the release time (kLa_1T_25: 9 to 49 % against the talk runs). kLa_1T_50 untested at L9.
 The other 8 conditions have no matched run. Cost 48 core-h per condition against 146. Not tested: L10. At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
-## 2026-12-26 — RUNNING, pre-registered: replay without the reset of f, level 9, 36.38 rpm, theta 2 [legion box session]
-- Elvis chose it. drv_l9nr.py: the 4-period record kept from the level-9 test, replay binary -DREPLAY_RESET_F=0.
-- Within 5 % of the matched coupled run in kLa_1T_25 and 10 % in the rate over periods 20-40: the reset is the cause.
-  Otherwise the reset is not the whole cause (the exact repetition of the flow remains).
+## 2026-12-26 — RESULT no reset of f, and periodicity of the flow, at 36.38 rpm, theta 2 [legion box session]
+- Replay without the reset (job 11415337, grade_l9b.py in job 11415934): against the matched coupled run kLa_1T_25
+  -21.6 % (with reset -26.3), rate over periods 20-40 -13.6 % (-16.7). Bar not met: the reset is not the cause.
+- periodicity_l9.py (job 11415949), coupled runs, periods 0-40: at this condition the logged flow quantities
+  (liquid velocity rms, vorticity, mean shear, dissipation) change by 0.1 % between periods 0-16 and 16-40, and their
+  cycle-to-cycle part is 1 to 4 % of the periodic part, as at the three other conditions that pass. These bulk numbers
+  do not show a flow that evolves. They cannot exclude a small change that matters to transport.
+- Ruled out so far: POD compression, step merging, CFL cap (first pass equals coupled), reset of f, a short record
+  (16 periods is still -21 %). Cause not known.
 
 ## 2026-12-26 — RESULT level-8 diagnosis at 36.38 rpm, theta 2: level 8 does not show the error [legion box session]
 - grade_l8d.py (job 11415151); values in experiments/multifidelity/replay_l8d_th2.csv. All runs reached t_end.
