@@ -23,17 +23,23 @@ Where it stands (L8, 40 sites, all four values within 5 % of the mean of 5 other
 - whole-run POD, 256 modes: 22/40 (35/40 against the matched run), about 4x MORE core-h than the coupled run.
 L9, 12 DFD-talk conditions (2026-12-26): against one talk run each the pre-registered bar FAILS (kLa_1T_25 7/11).
 Against MATCHED coupled runs (same checkpoint and release time; only the 4 worst conditions): kLa_1T_10 4/4 within
-1.1 %, kLa_1T_25 3/4 within 1.2 %, dtmix_0.50 2/2 within 0.5 %; 36.38 rpm, theta 2 is wrong by -26 %. The coupled
+1.1 %, kLa_1T_25 3/4 within 1.2 %, dtmix_0.50 2/2 within 0.5 %; 36.38 rpm, theta 2 is wrong by -26 % (-21 % with a 16-period loop). The coupled
 answer itself moves with the release time (kLa_1T_25: 9 to 49 % against the talk runs). kLa_1T_50 untested at L9.
 The other 8 conditions have no matched run. Cost 48 core-h per condition against 146. Not tested: L10. At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
-## 2026-12-26 — RUNNING, pre-registered: 16-period loop at 36.38 rpm, theta 2 [legion box session]
-- Elvis chose it. drv_l9b.py k16 --at 36.38 2 (128 modes per bin). The 4-period replay agrees with the matched coupled
-  run over periods 0-8 and drifts after that.
-- Bar: kLa_1T_25 within 5 % of the matched coupled run, and the rate over periods 20-40 within 10 %. A pass says the
-  loop was too short at this condition; a fail says the cause is elsewhere (flux compression, merging, or the loop
-  itself at any length tried).
+## 2026-12-26 — RESULT 16-period loop at 36.38 rpm, theta 2: bar NOT met [legion box session]
+- Elvis chose it. drv_l9b.py k16 --at 36.38 2 (128 modes per bin), jobs 11399188-90; grade_l9b.py in job 11414302;
+  values in experiments/multifidelity/replay_l9_followup.csv.
+- Against the matched coupled run: kLa_1T_25 -20.8 % (4-period loop: -26.3), rate over periods 20-40 -11.0 % (-16.7),
+  kLa_1T_10 0.0 %. Bar (5 % and 10 %): failed on both.
+- Rate per period in 2-period blocks (job 11414311): the 16-period replay equals the coupled run to 0.0002 over
+  periods 0-18, the whole first pass through the record, and falls after that (0.0059 to 0.0065 after the first
+  restart of the loop, 0.0053 after the second; coupled 0.0065 to 0.0067). So compression, merging and the CFL cap are
+  not the cause there (inference). The cause enters when the loop restarts: the reset of f, or the exact repetition.
+  A longer loop delays it and does not remove it.
+- kLa_1T_25 is reached after about 35 periods there, so a record long enough to reach it is not cheaper than coupled.
+- Deleted: replay_records/l9k16_rpm36.38_th2 (pack, 17 GB; rebuild with the command above).
 
 ## 2026-12-26 — RESULT follow-ups: at level 9 the large errors were mostly the release time [legion box session]
 - grade_l9b.py; values in experiments/multifidelity/replay_l9_followup.csv. All 7 jobs completed.
