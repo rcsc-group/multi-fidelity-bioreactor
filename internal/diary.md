@@ -28,12 +28,16 @@ answer itself moves with the release time (kLa_1T_25: 9 to 49 % against the talk
 The other 8 conditions have no matched run. Cost 48 core-h per condition against 146. Not tested: L10. At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
-## 2026-12-26 — RUNNING, pre-registered: level-8 diagnosis at 36.38 rpm, theta 2 [legion box session]
-- Level 8, inside the approved L8 line. drv_l8_th2.py from bo1_l8_rpm36.38_th2.00: matched coupled run, replay as it
-  is (k4), replay without the reset of f at the loop restart (nr), 16-period replay (k16). 42 periods each.
-- Question 1: does the level-9 error occur at level 8? Yes if k4 differs from coupled by more than 5 % in kLa_1T_25
-  or more than 10 % in the rate over periods 20-40. If no, level 8 cannot diagnose it.
-- Question 2 (only if yes): is it the reset? Yes if nr is within 5 % and 10 % of coupled.
+## 2026-12-26 — RESULT level-8 diagnosis at 36.38 rpm, theta 2: level 8 does not show the error [legion box session]
+- grade_l8d.py (job 11415151); values in experiments/multifidelity/replay_l8d_th2.csv. All runs reached t_end.
+- Against the matched coupled run, all four values: replay as it is within 3.0 % (rate over periods 20-40 -3.8 %),
+  without the reset of f within 4.3 % (-1.0 %), 16-period loop within 4.2 % (-0.2 %).
+- Question 1: no. Level 8 cannot diagnose the level-9 error, so question 2 (the reset) stays open.
+- The two levels differ far more than replay and coupled do: kLa_1T_25 is 62.0 at level 8 and 14.5 at level 9
+  (coupled, this condition). A level-8 test at theta 2 says little about level 9 here.
+- Next test that can separate reset from repetition, not run (level 9 needs Elvis): replay without the reset from the
+  kept pack replay_records/l9rep_rpm36.38_th2 (4 GB); binary flux_rom/build_noreset/BioReactor-mpi-replay.
+- Deleted: replay_records/l8d_k4, l8d_nr, l8d_k16 (drv_l8_th2.py makes them again).
 
 ## 2026-12-26 — RESULT 16-period loop at 36.38 rpm, theta 2: bar NOT met [legion box session]
 - Elvis chose it. drv_l9b.py k16 --at 36.38 2 (128 modes per bin), jobs 11399188-90; grade_l9b.py in job 11414302;
