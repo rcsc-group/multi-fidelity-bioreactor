@@ -34,6 +34,16 @@ L9, 12 DFD-talk conditions (2026-12-27). VALID RANGE (Elvis): theta 2.38 to 7, r
 At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
+## 2026-12-27 — RESULT no timing error at the loop restart [legion box session]
+- phase_lag_l9.py (Slurm job 11447140): wall elevation posY_right of each replay against its matched coupled run.
+- 36.38 rpm, theta 2: best time shift 0.0000 periods, mismatch 0.1 to 0.3 % of the signal std, also over periods
+  36-40. The replayed interface follows the coupled one; the lost transfer rate is not a timing or interface error.
+- 37.5 rpm, theta 4.55, 4-period replay only: posY_right differs (above 0.005) in 9 % of the samples, always in the
+  first half of a period, from the first pass on, without growth; posY_left and the 16-period replay agree. kLa is
+  within 1.2 % there. Likely the 32-mode compression at a thin wall feature (inference, not checked).
+- Untested explanation of the theta-2 error: an exactly repeated flow keeps a poorly mixed region. A test needs the
+  oxygen fields or new level-9 runs.
+
 ## 2026-12-27 — RESULT matched coupled runs at 17.02/4.8 and 29.4/5.8: bar met [legion box session]
 - Jobs 11416540 (11 h 6 min), 11416542 (6 h 17 min), 32 ranks; grade_l9b.py in job 11436223; values in
   experiments/multifidelity/replay_l9_followup.csv.
