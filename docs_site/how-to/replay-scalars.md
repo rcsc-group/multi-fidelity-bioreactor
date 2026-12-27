@@ -55,14 +55,31 @@ Without the CFL limit, a merge of 4 steps passes only 12 sites and some runs blo
 At the fastest conditions the solver can still warn that the VOF CFL number is above 0.5: those are recorded time
 steps that were above it in the coupled run.
 
-At level 9, 12 operating conditions (15 to 37.5 rpm, 2 to 7 degrees) were compared with one coupled run each. Within
-5 %: kLa at C* = 0.10 at 8 of 12, kLa at 0.25 at 7 of 11, mixing time at 4 of 6. No coupled run there reaches C* = 0.50.
-The coupled result itself moves with the release time, by up to 49 % for kLa at 0.25. So the four conditions with the
-largest errors were run again, coupled, with the same release time as the replay. There the method is within 1.2 % for
-kLa at 0.10 and 0.25 and within 0.5 % for the mixing time, except at 36.38 rpm and 2 degrees, where kLa at 0.25 is 26 %
-low (21 % low with 16 recorded periods: that replay follows the coupled run through its first pass of the record and
-drifts after the loop restarts). The other eight conditions have no matched run. Level 10 is not tested. Cost at level 9: 48 core-hours per condition
-against 146 for the coupled run, both from a developed flow.
+## Where it is valid
+
+**Use it for rocking angles from 2.38 to 7 degrees, 15 to 37.5 rpm. At 2 degrees, run the coupled solver.**
+
+This comes from level 9, at 12 operating conditions. A *matched* coupled run starts from the same checkpoint and
+releases the scalars at the same time as the replay.
+
+| Compared with | Conditions | Result |
+|---|---|---|
+| matched coupled run | the 6 that failed the first comparison | 5 within 1.2 % for kLa at C* = 0.10 and 0.25 and 0.7 % for the mixing time |
+| one coupled run with another release time | the other 6 | all available values within 5 % |
+
+The sixth matched condition is 36.38 rpm and 2 degrees: kLa at 0.25 is 26 % low there (21 % with 16 recorded periods,
+22 % without the reset of the volume fraction). The replay follows the coupled run through its first pass of the record
+and drifts after the loop restarts. The cause is not known.
+
+Limits of this evidence:
+
+- No angle between 2 and 2.38 degrees was tested, and only one condition at 2 degrees.
+- The 6 conditions that passed the first comparison have no matched run.
+- kLa at C* = 0.50 is not verified at level 9: no coupled run there reaches it.
+- Level 10 is not tested.
+- The coupled result itself moves with the release time, by up to 49 % for kLa at 0.25 (37.5 rpm, 4.55 degrees).
+
+Cost at level 9: 48 core-hours per condition against 146 for the coupled run, both from a developed flow.
 
 ## What is in the record
 

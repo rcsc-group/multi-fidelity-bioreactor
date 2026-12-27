@@ -21,17 +21,23 @@ Where it stands (L8, 40 sites, all four values within 5 % of the mean of 5 other
 - one coupled run: 25/40. ROM-enhanced replay: 24/40. Raw replay, no merging: 23/40.
 - Cost from a developed flow: 4.6 core-h against 11.6 (2.5x). From fluid at rest about 1.3x (estimate).
 - whole-run POD, 256 modes: 22/40 (35/40 against the matched run), about 4x MORE core-h than the coupled run.
-L9, 12 DFD-talk conditions (2026-12-26): against one talk run each the pre-registered bar FAILS (kLa_1T_25 7/11).
-Against MATCHED coupled runs (same checkpoint and release time; only the 4 worst conditions): kLa_1T_10 4/4 within
-1.1 %, kLa_1T_25 3/4 within 1.2 %, dtmix_0.50 2/2 within 0.5 %; 36.38 rpm, theta 2 is wrong by -26 % (-21 % with a 16-period loop, -22 % without the reset of f; cause not known). The coupled
-answer itself moves with the release time (kLa_1T_25: 9 to 49 % against the talk runs). kLa_1T_50 untested at L9.
-The other 8 conditions have no matched run. Cost 48 core-h per condition against 146. Not tested: L10. At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
+L9, 12 DFD-talk conditions (2026-12-27). VALID RANGE (Elvis): theta 2.38 to 7, rpm 15 to 37.5; run coupled at theta 2.
+- Against MATCHED coupled runs (same checkpoint and release; the 6 that failed against talk runs): kLa_1T_10 6/6 within
+  1.1 %, kLa_1T_25 5/6 within 1.2 %, dtmix_0.50 4/4 within 0.7 %. 36.38 rpm, theta 2: kLa_1T_25 -26 % (-21 % with a
+  16-period loop, -22 % without the reset of f; cause not known).
+- The other 6 are within 5 % of their talk runs in all available values; they have no matched run.
+- Not verified: kLa_1T_50 at L9 (no reference), theta between 2 and 2.38, L10. The coupled answer moves with the
+  release time (kLa_1T_25 up to 49 % against the talk runs). Cost 48 core-h per condition against 146.
+At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
-## 2026-12-26 — RUNNING, pre-registered: matched coupled runs at the two unchecked failures [legion box session]
-- Elvis chose it: check these two, then write the valid range into the docs (coupled required at 2 degrees).
-- drv_l9b.py coupled --at at 17.02 rpm, theta 4.8 and 29.4 rpm, theta 5.8.
-- Bar: the 4-period replay within 5 % of its matched coupled run in kLa_1T_10, kLa_1T_25 and dtmix_0.50 at both.
+## 2026-12-27 — RESULT matched coupled runs at 17.02/4.8 and 29.4/5.8: bar met [legion box session]
+- Jobs 11416540 (11 h 6 min), 11416542 (6 h 17 min), 32 ranks; grade_l9b.py in job 11436223; values in
+  experiments/multifidelity/replay_l9_followup.csv.
+- 4-period replay against its matched run: kLa_1T_10, kLa_1T_25 and dtmix_0.50 within 0.7 % at both.
+- Matched against talk run: kLa_1T_10 +9.5 % and -5.5 %, so the earlier failures there were the reference.
+- Valid range written into docs_site/how-to/replay-scalars.md (Elvis chose: check the two, then scope).
+- Deleted: replay_records/l9rep_rpm36.38_th2 (pack, 4 GB).
 
 ## 2026-12-26 — RESULT no reset of f, and periodicity of the flow, at 36.38 rpm, theta 2 [legion box session]
 - Replay without the reset (job 11415337, grade_l9b.py in job 11415934): against the matched coupled run kLa_1T_25
