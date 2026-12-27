@@ -1,6 +1,6 @@
 """The level-9 follow-ups (drv_l9b.py): matched coupled runs, 4- and 16-period replays, the replay without the reset of f
 (drv_l9nr.py), the
-uncompressed replay (drv_l9raw.py) and the talk runs.
+uncompressed replay (drv_l9raw.py), the single pass over a 42-period record (drv_l9once.py) and the talk runs.
 
 One CSV row per condition and run: the four QoIs, the mean rate -d ln(1 - C*) per period over periods 20-40 after the
 release, and ok (the run reached its t_end).
@@ -45,6 +45,8 @@ def main() -> None:
             arms.append(("replay16", runs / f"l9k16_{tag}_replay", True))
         if (runs / f"l9raw_{tag}_replay").exists():
             arms.append(("raw4", runs / f"l9raw_{tag}_replay", True))
+        if (runs / f"l9once_{tag}_replay").exists():
+            arms.append(("once42", runs / f"l9once_{tag}_replay", True))
         if (runs / f"l9nr_{tag}_replay").exists():
             arms.append(("noreset", runs / f"l9nr_{tag}_replay", True))
         for name, run, check in arms:
@@ -58,7 +60,8 @@ def main() -> None:
     print(" ".join(f"{k:>12}" for k in ["run", *keys, "ok"]))
     for r in rows:
         print(f"{r['rpm']:g}/{r['theta']:g} " + " ".join(f"{r[k]:12.5g}" for k in keys) + f"  {r['ok']} {r['run']}")
-    for a, b in (("coupled", "talk"), ("replay4", "coupled"), ("replay16", "coupled"), ("noreset", "coupled"), ("raw4", "coupled")):
+    for a, b in (("coupled", "talk"), ("replay4", "coupled"), ("replay16", "coupled"), ("noreset", "coupled"), ("raw4", "coupled"),
+                 ("once42", "coupled")):
         print(f"\n{a} against {b}, error %")
         for rpm, theta in MATCHED:
             if (rpm, theta, a) in by:

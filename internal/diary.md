@@ -27,12 +27,22 @@ Where it stands (L8, 40 sites, all four values within 5 % of the mean of 5 other
 L9, 12 DFD-talk conditions (2026-12-27). VALID RANGE (Elvis): theta 2.38 to 7, rpm 15 to 37.5; run coupled at theta 2.
 - Against MATCHED coupled runs (same checkpoint and release; the 6 that failed against talk runs): kLa_1T_10 6/6 within
   1.1 %, kLa_1T_25 5/6 within 1.2 %, dtmix_0.50 4/4 within 0.7 %. 36.38 rpm, theta 2: kLa_1T_25 -26 % (-21 % with a
-  16-period loop, -22 % without the reset of f, -26 % uncompressed: the loop, not the POD).
+  16-period loop, -22 % without the reset of f, -26 % uncompressed, 0.0 % in one pass over a 42-period record: the loop).
 - The other 6 are within 5 % of their talk runs in all available values; they have no matched run.
 - Not verified: kLa_1T_50 at L9 (no reference), theta between 2 and 2.38, L10. The coupled answer moves with the
   release time (kLa_1T_25 up to 49 % against the talk runs). Cost 48 core-h per condition against 146.
 At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
+
+## 2026-12-27 — RESULT one pass over a 42-period record equals coupled: the loop causes the theta-2 error [legion box session]
+- Jobs 11449490 (record, 3 h 19 min), 11449491 (replay, 1 h 0 min), 32 ranks, 138 core-h; grading job 11460847.
+- Control: the record run equals the matched coupled run (kLa_1T_10, kLa_1T_25, rate: +0.0 %).
+- Single pass against the matched coupled run: kLa_1T_10, kLa_1T_25 and the rate over periods 20-40 +0.0 % (the last
+  oxygen sums are equal in every printed digit). The same replay, looped over 4 periods: -25.9 % in kLa_1T_25.
+- So the replay solver is exact for this flow. The error comes from repeating a short record. Untested hypothesis: the
+  flow has a part that does not repeat, and oxygen transport at theta 2 depends on it.
+- No saving at theta 2: the record is itself the coupled run.
+- Deleted: replay_records/l9once_rpm36.38_th2 (1.1 TB).
 
 ## 2026-12-27 — RUNNING, pre-registered: 42-period record at 36.38 rpm, theta 2, replayed once [legion box session]
 - Elvis chose it (the loop test). drv_l9once.py: uncompressed record of 42 periods, replay of the same 42 periods.
