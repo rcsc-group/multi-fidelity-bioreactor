@@ -43,6 +43,13 @@ def test_dry_run_with_cycles_submits_nothing(tmp_path):
     assert info["cycles"] == 12 and info["periods"] == 4 and "job_record" not in info
 
 
+def test_low_angle_warns(tmp_path):
+    d = source_run(tmp_path)
+    (d / "params.json").write_text(json.dumps({**SOURCE, "theta_max": [2.0, 0.0, 0.0]}))
+    with pytest.warns(UserWarning, match="below 2.38"):
+        rp.submit(d, "x", cycles=12, dry=True)
+
+
 def test_length_needs_an_oxygen_curve(tmp_path):
     with pytest.raises(ValueError, match="--cycles"):
         rp.submit(source_run(tmp_path), "x", dry=True)

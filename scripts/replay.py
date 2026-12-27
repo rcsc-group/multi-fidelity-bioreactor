@@ -22,6 +22,7 @@ import math
 import shutil
 import subprocess
 import sys
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -44,6 +45,7 @@ NBIN, MODES = 32, 32    # POD: phase bins of the period, modes per bin (diary 20
 QOIS = ("kLa_1T_10", "kLa_1T_25", "kLa_1T_50", "dtmix_0.50")
 MERGE = 2               # recorded steps per replay step, at most (diary 2026-12-25: 4 is less accurate)
 CFL = 0.5               # a merged step stops before its VOF CFL number passes this (vof.h's bound)
+MIN_THETA = 2.38        # lowest rocking angle (degrees) with a passing level-9 test; 2 degrees fails (diary)
 
 
 def checkpoint_time(dump: Path) -> float:
@@ -146,6 +148,10 @@ def submit(source: Path, name: str, *, periods: int = PERIODS, cycles: int | Non
     source, runs_root = Path(source).resolve(), Path(runs_root or ROOT / "runs").resolve()
     params = json.loads((source / "params.json").read_text())
     dump = source / "checkpoint.dump"
+    theta = params["theta_max"][0]
+    if theta < MIN_THETA:
+        warnings.warn(f"theta_max = {theta:g} degrees is below {MIN_THETA}: at 2 degrees the replay gave kLa at "
+                      "C* = 0.25 26 % low (level 9). Run the coupled solver there.", stacklevel=2)
     if periods < 1 or merge < 1 or releases < 1:
         raise ValueError("periods, merge and releases must be 1 or more")
     cycles = cycles or replay_length(source, params)

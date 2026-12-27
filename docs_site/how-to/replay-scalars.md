@@ -57,7 +57,7 @@ steps that were above it in the coupled run.
 
 ## Where it is valid
 
-**Use it for rocking angles from 2.38 to 7 degrees, 15 to 37.5 rpm. At 2 degrees, run the coupled solver.**
+**Use it for rocking angles from 2.38 to 7 degrees, 15 to 37.5 rpm. At 2 degrees, run the coupled solver.** `replay.py submit` warns below 2.38 degrees.
 
 This comes from level 9, at 12 operating conditions. A *matched* coupled run starts from the same checkpoint and
 releases the scalars at the same time as the replay.
