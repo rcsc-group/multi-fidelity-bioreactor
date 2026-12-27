@@ -34,6 +34,14 @@ L9, 12 DFD-talk conditions (2026-12-27). VALID RANGE (Elvis): theta 2.38 to 7, r
 At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
+## 2026-12-27 — Selection rule in the docs (Elvis asked for one that does not fail; level 9 first) [legion box session]
+- Replay if N > 7 periods and theta >= 2.38; else coupled. At level 9: 11 of 11 conditions in range pass (5 matched, 6
+  against talk runs), the 1 out of range fails. Fitted after the runs: not a validation.
+- Held-out prediction, for any later run: theta >= 2.38 passes (kLa_1T_10, kLa_1T_25, dtmix within 5 % of a matched
+  run); theta 2 at another rpm with a similar forcing fails.
+- Loop-length check, K = 4 against K = 16, kLa_1T_25: 36.38/2 -6.8 % (fails), 37.5/4.55 +1.8 %, level 8 36.38/2
+  +1.8 % (pass). No saving: 17 record periods + two replays of 42 periods = about 42 periods.
+
 ## 2026-12-27 — RESULT the Pi = theta^2 x rpm rule is not supported [legion box session]
 - test_rule_l8.py, 40 level-8 sites. P1 not met: rho(|b| kLa_1T_25, Pi) = -0.19 (p 0.25; needed -0.31). theta alone
   gives -0.32 (p 0.047; one of 16 correlations, so weak). P2 not testable: level 8 has no site below theta 4, so none

@@ -57,7 +57,14 @@ steps that were above it in the coupled run.
 
 ## Where it is valid
 
-**Use it for rocking angles from 2.38 to 7 degrees, 15 to 37.5 rpm. At 2 degrees, run the coupled solver.** `replay.py submit` warns below 2.38 degrees.
+**Selection rule. Use the replay if both are true; else run the coupled solver.**
+
+1. You need more than about 7 rocking periods. The speed-up is about N / (5 + N / 3.3) for N periods (4 recorded and 1
+   before the release at full cost, then 3.3 times cheaper per period at level 9).
+2. The rocking angle is 2.38 degrees or more (up to 7 degrees, 15 to 37.5 rpm).
+
+`replay.py submit` warns below 2.38 degrees. The angle limit is fitted to the runs below: it fails on none of them, and
+no independent run has tested it.
 
 This comes from level 9, at 12 operating conditions. A *matched* coupled run starts from the same checkpoint and
 releases the scalars at the same time as the replay.
@@ -68,8 +75,12 @@ releases the scalars at the same time as the replay.
 | one coupled run with another release time | the other 6 | all available values within 5 % |
 
 The sixth matched condition is 36.38 rpm and 2 degrees: kLa at 0.25 is 26 % low there (21 % with 16 recorded periods,
-22 % without the reset of the volume fraction). The replay follows the coupled run through its first pass of the record
-and drifts after the loop restarts. The cause is not known.
+22 % without the reset of the volume fraction, 26 % without compression). One pass over a 42-period record, with no
+restart, equals the coupled run: repeating a short record causes the error.
+
+Optional check where you doubt it: replay a 4-period and a 16-period record and compare kLa at C* = 0.25. They differed
+by 6.8 % at the failing condition and by 1.8 % at two passing ones (37.5 rpm, 4.55 degrees; level 8, 36.38 rpm, 2
+degrees). Three cases only, and the check costs about as much as the coupled run at 42 periods.
 
 Limits of this evidence:
 
