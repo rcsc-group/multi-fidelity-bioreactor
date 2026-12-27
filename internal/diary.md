@@ -34,6 +34,12 @@ L9, 12 DFD-talk conditions (2026-12-27). VALID RANGE (Elvis): theta 2.38 to 7, r
 At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
+## 2026-12-27 — RUNNING, pre-registered: uncompressed replay at 36.38 rpm, theta 2 [legion box session]
+- Elvis chose it (they read the figure as a bug). drv_l9raw.py: the 4-period record without POD, no steps merged.
+- Within 5 % of the matched coupled run in kLa_1T_25 and 10 % in the rate over periods 20-40: the POD or the merging
+  causes the error. About as low as the ROM replay (kLa_1T_25 -20 % or more): they do not. In between: in part.
+- Correction: "compression and merging ruled out" below holds only for the first pass of the record.
+
 ## 2026-12-27 — RESULT no timing error at the loop restart [legion box session]
 - phase_lag_l9.py (Slurm job 11447140): wall elevation posY_right of each replay against its matched coupled run.
 - 36.38 rpm, theta 2: best time shift 0.0000 periods, mismatch 0.1 to 0.3 % of the signal std, also over periods
