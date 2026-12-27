@@ -34,6 +34,15 @@ L9, 12 DFD-talk conditions (2026-12-27). VALID RANGE (Elvis): theta 2.38 to 7, r
 At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
+## 2026-12-27 — RESULT the Pi = theta^2 x rpm rule is not supported [legion box session]
+- test_rule_l8.py, 40 level-8 sites. P1 not met: rho(|b| kLa_1T_25, Pi) = -0.19 (p 0.25; needed -0.31). theta alone
+  gives -0.32 (p 0.047; one of 16 correlations, so weak). P2 not testable: level 8 has no site below theta 4, so none
+  has Pi < 160. I did not check the site coverage before I wrote P2.
+- |b| follows the scatter of the coupled releases (rho +0.50 to +0.59): at these sites the replay error is mostly the
+  variation of the coupled answer itself.
+- What holds: the cost rule (arithmetic), and the range found at level 9 (replay from theta 2.38, coupled at 2).
+  Pi >= 160 stays an untested hypothesis. Its test needs runs at theta below 4.
+
 ## 2026-12-27 — PRE-REGISTERED: when to use the ROM replay (Elvis asked; written before the test) [legion box session]
 Cost (arithmetic, no hypothesis). N periods needed for the quantity, K recorded periods plus 1 release period, record
 period = 1 coupled period, replay period = 1/s of it: speed-up S = N / (K + 1 + N/s). With K = 4, s = 3.3 (level 9:

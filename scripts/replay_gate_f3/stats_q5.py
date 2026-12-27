@@ -40,28 +40,29 @@ for x in load("replay_q5_releases_l8.csv"):
     if x["release"] != "plain":
         runs.setdefault(key(x), {})[int(x["release"])] = x
 
-for n in (1, 2, 3, 4):
-    count = {q: [0, 0] for q in Q}
-    errs = {q: [] for q in Q}
-    allq, missing = 0, []
-    for s, r in ref.items():
-        ok = True
-        for q in Q:
-            if q not in r:
-                continue
-            count[q][1] += 1
-            v = [num(runs[s][m][q]) for m in range(n) if m in runs.get(s, {})]
-            a = st.mean(v) if len(v) == n else float("nan")
-            p = a == a and abs(a / r[q] - 1) <= 0.05
-            if a == a:
-                errs[q].append(100 * (a / r[q] - 1))
-            count[q][0] += p
-            ok &= p
-        if any(m not in runs.get(s, {}) or runs[s][m]["ok"] != "1" for m in range(n)):
-            missing.append(s)
-        allq += ok
-    print(f"mean of {n} release(s):", "  ".join(f"{q} {a}/{b}" for q, (a, b) in count.items()), f" all {allq}/{len(ref)}")
-    print("   median |err| %:", "  ".join(f"{st.median(map(abs, e)):.2f}" for e in errs.values() if e),
-          "| max:", "  ".join(f"{max(map(abs, e)):.1f}" for e in errs.values() if e))
-    if missing:
-        print("   runs missing at", missing)
+if __name__ == "__main__":
+    for n in (1, 2, 3, 4):
+        count = {q: [0, 0] for q in Q}
+        errs = {q: [] for q in Q}
+        allq, missing = 0, []
+        for s, r in ref.items():
+            ok = True
+            for q in Q:
+                if q not in r:
+                    continue
+                count[q][1] += 1
+                v = [num(runs[s][m][q]) for m in range(n) if m in runs.get(s, {})]
+                a = st.mean(v) if len(v) == n else float("nan")
+                p = a == a and abs(a / r[q] - 1) <= 0.05
+                if a == a:
+                    errs[q].append(100 * (a / r[q] - 1))
+                count[q][0] += p
+                ok &= p
+            if any(m not in runs.get(s, {}) or runs[s][m]["ok"] != "1" for m in range(n)):
+                missing.append(s)
+            allq += ok
+        print(f"mean of {n} release(s):", "  ".join(f"{q} {a}/{b}" for q, (a, b) in count.items()), f" all {allq}/{len(ref)}")
+        print("   median |err| %:", "  ".join(f"{st.median(map(abs, e)):.2f}" for e in errs.values() if e),
+              "| max:", "  ".join(f"{max(map(abs, e)):.1f}" for e in errs.values() if e))
+        if missing:
+            print("   runs missing at", missing)
