@@ -27,12 +27,23 @@ Where it stands (L8, 40 sites, all four values within 5 % of the mean of 5 other
 L9, 12 DFD-talk conditions (2026-12-27). VALID RANGE (Elvis): theta 2.38 to 7, rpm 15 to 37.5; run coupled at theta 2.
 - Against MATCHED coupled runs (same checkpoint and release; the 6 that failed against talk runs): kLa_1T_10 6/6 within
   1.1 %, kLa_1T_25 5/6 within 1.2 %, dtmix_0.50 4/4 within 0.7 %. 36.38 rpm, theta 2: kLa_1T_25 -26 % (-21 % with a
-  16-period loop, -22 % without the reset of f; cause not known).
+  16-period loop, -22 % without the reset of f, -26 % uncompressed: the loop, not the POD).
 - The other 6 are within 5 % of their talk runs in all available values; they have no matched run.
 - Not verified: kLa_1T_50 at L9 (no reference), theta between 2 and 2.38, L10. The coupled answer moves with the
   release time (kLa_1T_25 up to 49 % against the talk runs). Cost 48 core-h per condition against 146.
 At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
+
+## 2026-12-27 — RESULT the uncompressed replay shows the same error: POD and merging are not the cause [legion box session]
+- Jobs 11447324 (record, 21 min), 11447325 (replay, 49 min), 32 ranks; grading job 11448911; values in
+  experiments/multifidelity/replay_l9_followup.csv (run raw4).
+- 36.38 rpm, theta 2, against the matched coupled run: kLa_1T_10 -0.5 %, kLa_1T_25 -25.9 %, rate over periods 20-40
+  -16.6 % (ROM replay: -0.5, -26.3, -16.7). The rate per period equals the ROM replay over all 40 periods.
+- Interface length: coupled 1.0112, uncompressed 1.0112, ROM 1.0121. The interface is not the cause either.
+- Not the cause: POD, merging, reset of f, timing at the restart. What is left: the loop of a short record. Untested
+  hypothesis: the coupled flow has a slow part that does not repeat, and oxygen transport at theta 2 depends on it.
+  A test is a record as long as the replay, played once: this costs as much as the coupled run, so it gives no saving.
+- Deleted: replay_records/l9raw_rpm36.38_th2 (103 GB).
 
 ## 2026-12-27 — RUNNING, pre-registered: uncompressed replay at 36.38 rpm, theta 2 [legion box session]
 - Elvis chose it (they read the figure as a bug). drv_l9raw.py: the 4-period record without POD, no steps merged.
