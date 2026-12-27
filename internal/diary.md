@@ -34,6 +34,24 @@ L9, 12 DFD-talk conditions (2026-12-27). VALID RANGE (Elvis): theta 2.38 to 7, r
 At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
+## 2026-12-27 — PRE-REGISTERED: when to use the ROM replay (Elvis asked; written before the test) [legion box session]
+Cost (arithmetic, no hypothesis). N periods needed for the quantity, K recorded periods plus 1 release period, record
+period = 1 coupled period, replay period = 1/s of it: speed-up S = N / (K + 1 + N/s). With K = 4, s = 3.3 (level 9:
+record 4.6 min, replay 1.4 min per period, 32 ranks): replay is cheaper if N > 7 periods.
+
+Accuracy (hypothesis H1). The looped replay is good when the forcing is strong enough. Measure: Pi = theta^2 x rpm
+(theta in degrees). Basis: the steady-streaming Reynolds number is U^2/(omega nu) (Riley 2001, ARFM 33:43; not reread
+here), and U ~ theta omega L gives Pi. Assumption: U is linear in theta and omega (no resonance).
+Rule: replay if Pi >= 160, else coupled. The threshold is fitted to the 6 matched level-9 runs (one failure: Pi 145;
+passes from 163), so level 9 is no evidence for it.
+
+Test, no new simulation: level 8, 40 sites, b = mean of the replays / mean of the 5 other coupled releases - 1.
+- P1: Spearman rho(|b| of kLa_1T_25, Pi) <= -0.31 (n = 40, one-sided p about 0.025).
+- P2: sites with Pi < 160 have median b of kLa_1T_25 below -5 %; the other sites have it within 5 %.
+- Controls: rho with theta alone and rpm alone. If one is as strong as Pi, Pi has no special support.
+- Power: level 8 passes at 36.38 rpm, theta 2 (-3 %), where level 9 fails. So a null result here does not reject the
+  rule at level 9. A positive result supports it.
+
 ## 2026-12-27 — RESULT one pass over a 42-period record equals coupled: the loop causes the theta-2 error [legion box session]
 - Jobs 11449490 (record, 3 h 19 min), 11449491 (replay, 1 h 0 min), 32 ranks, 138 core-h; grading job 11460847.
 - Control: the record run equals the matched coupled run (kLa_1T_10, kLa_1T_25, rate: +0.0 %).
