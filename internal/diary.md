@@ -34,6 +34,13 @@ L9, 12 DFD-talk conditions (2026-12-27). VALID RANGE (Elvis): theta 2.38 to 7, r
 At the 16 sites the replay misses, on average 4.75 of the 6 coupled releases miss the
 mean of the other 5 too (none of the 16 has zero; at the 24 passing sites the average is 0.54).
 
+## 2026-12-27 — RUNNING, pre-registered: 42-period record at 36.38 rpm, theta 2, replayed once [legion box session]
+- Elvis chose it (the loop test). drv_l9once.py: uncompressed record of 42 periods, replay of the same 42 periods.
+- Control: the record run (coupled, with oxygen) within 1 % of the matched coupled run l9cpl.
+- Against the matched coupled run: within 5 % in kLa_1T_25 and 10 % in the rate over periods 20-40: the loop causes the
+  error. kLa_1T_25 -20 % or more: the loop does not; the replay solver misses something in this flow. Between: in part.
+- Cost estimate: 150 core-h, 1.1 TB on the data disk (deleted after grading). It gives no saving at theta 2.
+
 ## 2026-12-27 — RESULT the uncompressed replay shows the same error: POD and merging are not the cause [legion box session]
 - Jobs 11447324 (record, 21 min), 11447325 (replay, 49 min), 32 ranks; grading job 11448911; values in
   experiments/multifidelity/replay_l9_followup.csv (run raw4).
