@@ -19,6 +19,9 @@ Words used here:
 
 Where it stands (L8, 40 sites, all four values within 5 % of the mean of 5 other coupled releases):
 - one coupled run: 25/40. ROM-enhanced replay: 24/40. Raw replay, no merging: 23/40.
+- Per value (kLa 0.10, 0.25, 0.50, mixing time; stats_q5.py, recomputed 2026-12-27): one coupled run 33/39, 34/40,
+  30/40, 36/40; one replay 33/39, 30/40, 32/40, 36/40; mean of 4 replays 36/39, 37/40, 31/40, 36/40. One coupled
+  run misses 5 % by up to 28.7 % in kLa_1T_50 and 32.4 % in mixing time: 5 % at every site is not met by coupled.
 - Cost from a developed flow: 4.6 core-h against 11.6 (2.5x). From fluid at rest about 1.3x (estimate).
 - whole-run POD, 256 modes: 22/40 (35/40 against the matched run), about 4x MORE core-h than the coupled run.
 L9, 12 DFD-talk conditions (2026-12-27). VALID RANGE (Elvis): theta 2.38 to 7, rpm 15 to 37.5; run coupled at theta 2.
